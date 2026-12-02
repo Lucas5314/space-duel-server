@@ -23,6 +23,7 @@
     "express": "^5.2.1",
     "google-auth-library": "^11.3.3",
     "googleapis": "^181.0.0",
+    "multer": "^2.5.0",
     "pg": "^8.22.0",
     "ws": "^8.21.0"
   },
