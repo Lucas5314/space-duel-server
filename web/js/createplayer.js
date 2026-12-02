@@ -1,11 +1,4 @@
-
 import { SocialLogin } from '@capgo/capacitor-social-login';
-// Despertar el servidor de Render al cargar la vista de login
-window.addEventListener("DOMContentLoaded", () => {
-    fetch(`${API_URL}/`)
-        .then(() => console.log("Servidor despertado con éxito."))
-        .catch(() => console.log("Despertando backend..."));
-});
 
 // =========================
 // CONFIGURACIÓN
@@ -15,6 +8,13 @@ const API_URL = "https://space-duel-server-1.onrender.com";
 
 const WEB_CLIENT_ID =
     "73289370828-9sq2pqa6vnk8ukki4bepa154hoke12eb.apps.googleusercontent.com";
+
+// Despertar el servidor de Render al cargar la vista de login
+window.addEventListener("DOMContentLoaded", () => {
+    fetch(`${API_URL}/`)
+        .then(() => console.log("Servidor despertado con éxito."))
+        .catch(() => console.log("Despertando backend..."));
+});
 
 const nameInput = document.getElementById("name");
 const googleLoginBtn = document.getElementById("googleLoginBtn");
@@ -188,9 +188,9 @@ if (googleLoginBtn) {
                 "true"
             );
 
-            // Ir al perfil
+            // Ir a la videollamada
 
-            location.href = "profile.html";
+            location.href = "videollamada.html";
 
         } catch (error) {
 

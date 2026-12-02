@@ -1,4 +1,5 @@
 /* Oculta cualquier icono de reproducción nativo de los navegadores móviles */
+
 video::-webkit-media-controls {
     display: none !important;
 }
@@ -265,18 +266,22 @@ body::before{
 /* NAVE */
 
 .shipContainer{
-
     position:absolute;
-
     left:50%;
     top:50%;
-
     transform:translate(-50%,-50%);
-
     width:100%;
     height:100%;
-     pointer-events:none;
+    pointer-events:auto;
+}
 
+#characterCanvas{
+    width:100%;
+    height:100%;
+    position:relative;
+    z-index:5;
+    pointer-events:auto;
+    touch-action:none;
 }
 #shipEnergy{
 
@@ -594,27 +599,7 @@ body::before{
     cursor: pointer;
 }
 
-/* ICONOS */
 
-#settingsBtn {
-    background-image: url("../assets/icons/settings.mp4");
-}
-
-#chatBtn {
-    background-image: url("../assets/icons/chat.png");
-}
-
-#inviteBtn {
-    background-image: url("../assets/icons/invite.png");
-}
-
-#skinsBtn {
-    background-image: url("../assets/icons/skins.png");
-}
-
-#rankingBtn {
-    background-image: url("../assets/icons/ranking.png");
-}
 /* ========================= */
 /* FONDOS DEL PERFIL */
 /* ========================= */
@@ -1100,4 +1085,69 @@ body::before{
 .userInfoCard:hover {
     transform: scale(1.05);
     filter: brightness(1.2);
+}
+/* ========================================= */
+/* RECUADRO CONFIRMACIÓN SALIR DEL JUEGO     */
+/* ========================================= */
+.exit-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.75);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 99999;
+    backdrop-filter: blur(4px);
+}
+
+.exit-modal.is-open {
+    display: flex;
+}
+
+.exit-modal-box {
+    background: #1a1f2e;
+    color: #ffffff;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+    border-radius: 16px;
+    padding: 24px 32px;
+    text-align: center;
+    min-width: 280px;
+    max-width: 90vw;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
+}
+
+.exit-modal-text {
+    margin: 0 0 20px;
+    font-size: 1.15rem;
+    font-weight: bold;
+}
+
+.exit-modal-buttons {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+}
+
+.exit-modal-buttons button {
+    padding: 10px 26px;
+    border-radius: 10px;
+    border: none;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: transform 0.15s ease;
+}
+
+.exit-modal-buttons button:active {
+    transform: scale(0.95);
+}
+
+#cancelExitBtn {
+    background: #4a5568;
+    color: #ffffff;
+}
+
+#confirmExitBtn {
+    background: #e53e3e;
+    color: #ffffff;
 }

@@ -3882,11 +3882,11 @@ var init_esm = __esm({
 var require_createplayer = __commonJS({
   "web/js/createplayer.js"() {
     init_esm();
+    var API_URL = "https://space-duel-server-1.onrender.com";
+    var WEB_CLIENT_ID = "73289370828-9sq2pqa6vnk8ukki4bepa154hoke12eb.apps.googleusercontent.com";
     window.addEventListener("DOMContentLoaded", () => {
       fetch(`${API_URL}/`).then(() => console.log("Servidor despertado con \xE9xito.")).catch(() => console.log("Despertando backend..."));
     });
-    var API_URL = "https://space-duel-server-1.onrender.com";
-    var WEB_CLIENT_ID = "73289370828-9sq2pqa6vnk8ukki4bepa154hoke12eb.apps.googleusercontent.com";
     var nameInput = document.getElementById("name");
     var googleLoginBtn = document.getElementById("googleLoginBtn");
     var nameError = document.getElementById("nameError");
@@ -3983,7 +3983,7 @@ var require_createplayer = __commonJS({
             "playerCreated",
             "true"
           );
-          location.href = "profile.html";
+          location.href = "videollamada.html";
         } catch (error) {
           console.error("Error en Google Login:", error);
           showError(

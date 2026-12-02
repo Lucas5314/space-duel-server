@@ -1,12 +1,88 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta http-equiv="refresh" content="0; url=intro.html">
-<title>SPACE TIP</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Pulse</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #dc2626 0%, #7f1d1d 70%, #1c070a 100%);
+    }
+    .intro {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .intro-mark {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: introPulse 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .intro-mark video,
+    .intro-mark img {
+      max-width: 160px;
+      max-height: 160px;
+      object-fit: contain;
+    }
+    @keyframes introPulse {
+      0% { opacity: 0; transform: scale(0.86); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+  </style>
 </head>
-
 <body>
+  <div id="introScreen" class="intro">
+    <div class="intro-mark">
+      <video id="introVideo" autoplay muted playsinline preload="auto">
+        <source src="assets/logo-intro.mp4" type="video/mp4" />
+      </video>
+      <img id="introImg" src="assets/logo.png" alt="" onerror="this.style.display='none'" />
+    </div>
+  </div>
 
+  <script>
+    (function () {
+      const SERVER_URL = "https://space-duel-server-1.onrender.com";
+      let navigated = false;
+
+      fetch(`${SERVER_URL}/`).catch(() => {});
+
+      function goNext() {
+        if (navigated) return;
+        navigated = true;
+
+        let player = null;
+        try {
+          player = JSON.parse(localStorage.getItem("player") || "null");
+        } catch (_) {
+          player = null;
+        }
+
+        if (player && (player.id || player.username || player.email)) {
+          location.href = "videollamada.html";
+        } else {
+          location.href = "createplayer.html";
+        }
+      }
+
+      const introScreen = document.getElementById("introScreen");
+      const introVideo = document.getElementById("introVideo");
+
+      if (introVideo) {
+        introVideo.addEventListener("ended", goNext);
+        introVideo.addEventListener("error", () => setTimeout(goNext, 1200));
+      }
+      setTimeout(goNext, 2400);
+      introScreen?.addEventListener("click", goNext);
+    })();
+  </script>
 </body>
 </html>

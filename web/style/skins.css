@@ -509,4 +509,68 @@ header {
         transition-duration: 0.01ms !important;
     }
 }
+/* ==========================================
+   MODAL DE CONFIRMACIÓN DE COMPRA
+   ========================================== */
+
+#confirmBuyModal,
+#confirmBuyModal * {
+    -webkit-tap-highlight-color: transparent;
+    box-sizing: border-box;
+}
+
+.cmodal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+}
+
+.cmodal.show {
+    display: flex;
+}
+
+.cmodal-box {
+    width: 280px;
+    max-width: 88vw;
+    padding: 18px 16px 14px;
+    border-radius: 12px;
+    background: #1b1d24;
+    color: #ffffff;
+    text-align: center;
+}
+
+.cmodal-text {
+    margin: 0 0 16px;
+    font-size: 15px;
+    line-height: 1.35;
+}
+
+.cmodal-btns {
+    display: flex;
+    gap: 10px;
+}
+
+.cmodal-btn {
+    flex: 1;
+    padding: 10px 0;
+    border: 0;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.cmodal-btn.cancel {
+    background: #303440;
+    color: #e5e7eb;
+}
+
+.cmodal-btn.ok {
+    background: #22c55e;
+    color: #07140b;
+}
 

@@ -1,193 +1,69 @@
-const crypto = require("crypto");
+// rooms.js
+// Reenvía señales WebRTC y mensajes únicamente entre la pareja activa de una sala.
 
+function createRoomsHandler(io, matchmaking) {
+  function registerSocket(socket) {
+    socket.on("signal", (payload = {}) => {
+      const peerId = matchmaking.getPeerId(socket.id);
+      const activeRoom = matchmaking.getRoom(socket.id);
 
-// ===========================
-// TODAS LAS SALAS ACTIVAS
-// ===========================
+      if (!peerId || !activeRoom) return;
 
-const rooms = {};
+      // Si el cliente envía room, debe coincidir con su sala activa
+      if (payload.room && payload.room !== activeRoom) return;
 
+      const peerSocket = io.sockets.sockets.get(peerId);
+      if (!peerSocket || !peerSocket.connected) return;
 
+      // Validar que ambos sigan emparejados entre sí
+      if (!matchmaking.isSamePair(socket.id, peerId)) return;
 
-// ===========================
-// CREAR SALA
-// ===========================
+      const outgoing = {
+        room: activeRoom,
+        fromSocketId: socket.id,
+        fromPlayerId: socket.data.playerId || null
+      };
 
-function createRoom(a,b){
+      if (payload.type === "offer" || payload.type === "answer") {
+        if (!payload.sdp) return;
+        outgoing.type = payload.type;
+        outgoing.sdp = payload.sdp;
+      } else if (payload.candidate) {
+        outgoing.candidate = payload.candidate;
+      } else {
+        return;
+      }
 
-    const roomId =
-    crypto.randomUUID();
+      peerSocket.emit("signal", outgoing);
+    });
 
-    console.log("🔥🔥 ROOM CREADA");
-console.log("ROOM:", roomId);
-console.log("ROOM PLAYERS:", room.players);
-console.log("SOCKETS:", Object.keys(room.sockets));
+    socket.on("chat-message", (payload = {}) => {
+      const peerId = matchmaking.getPeerId(socket.id);
+      const activeRoom = matchmaking.getRoom(socket.id);
+      if (!peerId || !activeRoom) return;
 
+      const rawText = typeof payload === "string" ? payload : payload.message;
+      if (typeof rawText !== "string") return;
 
-    const room = {
+      const text = rawText.trim().slice(0, 500);
+      if (!text) return;
 
-        id:roomId,
+      const peerSocket = io.sockets.sockets.get(peerId);
+      if (!peerSocket || !peerSocket.connected) return;
 
-        started:false,
+      peerSocket.emit("chat-message", {
+        room: activeRoom,
+        message: text,
+        fromPlayerId: socket.data.playerId || null,
+        fromUsername: socket.data.username || "Invitado",
+        timestamp: Date.now()
+      });
+    });
+  }
 
-        players:[
-
-            {
-                id:a.id,
-                username: a.username,
-                side:"bottom",
-                hp:40,
-                x:450,
-                left:false,
-                right:false,
-                fire:false,
-                lastShot:0,
-                isBot:a.isBot,
-                // ===========================
-// PODERES
-// ===========================
-
-powers:{
-
-    // defensa
-    shield:false,
-    shieldUntil:0,
-
-    // invisibilidad
-    invisible:false,
-    invisibleUntil:0,
-
-    // movimiento
-    turbo:false,
-    turboUntil:0,
-
-    // control enemigo
-    frozenUntil:0,
-
-    // ataque
-    tripleShot:false,
-    tripleShotUntil:0,
-
-    // portal
-    portalReady:true,
-
-    // esquivar / dash
-    dash:false,
-    dashUntil:0
-
-}
-            },
-
-            {
-                id:b.id,
-                username: b.username,
-                side:"top",
-                hp:40,
-                x:450,
-                left:false,
-                right:false,
-                fire:false,
-                lastShot:0,
-                isBot:b.isBot,
-                powers:{
-                    // defensa
-                    shield:false,
-                    shieldUntil:0,
-
-                    // invisibilidad
-                    invisible:false,
-                    invisibleUntil:0,
-
-                    // movimiento
-                    turbo:false,
-                    turboUntil:0,
-
-                    // control enemigo
-                    frozenUntil:0,
-
-                    // ataque
-                    tripleShot:false,
-                    tripleShotUntil:0,
-
-                    // portal
-                    portalReady:true,
-
-                    // esquivar / dash
-                    dash:false,
-                    dashUntil:0
-                }
-            }
-
-        ],
-
-
-        projectiles:[],
-
-        // ===========================
-// EVENTOS DEL MAPA
-// ===========================
-
-        events:[],
-
-
-        // ===========================
-        // PORTAL
-        // ===========================
-
-        portal:{
-
-            x:450,
-
-            y:410,
-
-            active:true
-
-        },
-
-
-        sockets:{
-
-            [a.id]:a,
-
-            [b.id]:b
-
-        }
-
-    };
-
-
-    rooms[roomId]=room;
-
-
-    a.room=roomId;
-    b.room=roomId;
-
-
-    return room;
-
+  return {
+    registerSocket
+  };
 }
 
-
-
-// ===========================
-// ELIMINAR SALA
-// ===========================
-
-function removeRoom(roomId){
-
-    delete rooms[roomId];
-
-}
-
-
-
-
-module.exports={
-
-    rooms,
-
-    createRoom,
-
-    removeRoom
-
-};
+module.exports = { createRoomsHandler };

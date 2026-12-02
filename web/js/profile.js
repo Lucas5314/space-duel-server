@@ -1,5 +1,8 @@
 // Comentado para evitar errores si lo pruebas en navegador web de escritorio
 // import { ScreenOrientation } from '@capacitor/screen-orientation';
+import * as BABYLON from '@babylonjs/core';
+
+import '@babylonjs/loaders/glTF'
 
 const API_URL = "https://space-duel-server-1.onrender.com";
 
@@ -32,6 +35,11 @@ document.addEventListener("DOMContentLoaded", () => {
     bgMusic.loop = true;
     bgMusic.volume = 0.5;
 
+    function playClickSound() {
+        clickSound.currentTime = 0;
+        clickSound.play().catch(() => {});
+    }
+
     function startMusic() {
         if (localStorage.getItem("music") !== "false") {
             bgMusic.play().then(() => {
@@ -49,6 +57,20 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
     startMusic();
+
+    // ===========================
+    // BOTONES RECUADRO SALIR
+    // ===========================
+    const cancelExitBtn = document.getElementById("cancelExitBtn");
+    const confirmExitBtn = document.getElementById("confirmExitBtn");
+
+    if (cancelExitBtn) {
+        cancelExitBtn.addEventListener("click", playClickSound);
+    }
+
+    if (confirmExitBtn) {
+        confirmExitBtn.addEventListener("click", playClickSound);
+    }
 
     // ===========================
     // CARGAR DATOS DEL PERFIL
@@ -104,54 +126,148 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // ===========================
-    // NAVE Y ROTACIÓN (4 ÁNGULOS)
+    // PERSONAJE 3D EN EL CENTRO
     // ===========================
     const ship = document.getElementById("ship");
-    const frames = [];
-    const activeSkin = savedPlayer?.currentSkin || "demo3d";
+    const shipSkinLink = document.getElementById("shipSkinLink");
+    const characterCanvas = document.getElementById("characterCanvas");
+    const emoteBtn = document.getElementById("emoteBtn");
+    const emoteVideo = document.getElementById("emoteVideo");
 
-    for (let i = 0; i < 4; i++) {
-        const angle = String(i * 90).padStart(3, "0"); // "000", "090", "180", "270"
-        frames.push(`assets/ships/${activeSkin}/ship_${angle}.png`);
-    }
+    let characterRoot = null;
+    let engine = null;
 
-    let currentFrame = 0;
-    let startX = 0;
-    let isDragging = false;
+    if (characterCanvas) {
+        if (ship) ship.style.display = "none";
 
-    if (ship && frames.length > 0) {
-        ship.style.touchAction = "none";
-        ship.src = frames[0];
-
-        ship.addEventListener("pointerdown", e => {
-            isDragging = true;
-            startX = e.clientX;
-            ship.setPointerCapture(e.pointerId);
+        engine = new BABYLON.Engine(characterCanvas, true, {
+            preserveDrawingBuffer: true,
+            stencil: true,
+            alpha: true
         });
 
-        ship.addEventListener("pointermove", e => {
-            if (!isDragging) return;
-            const dx = e.clientX - startX;
+        const scene = new BABYLON.Scene(engine);
+        scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
 
-            if (Math.abs(dx) > 12) {
-                if (dx > 0) {
-                    currentFrame = (currentFrame + 1) % frames.length;
-                } else {
-                    currentFrame = (currentFrame - 1 + frames.length) % frames.length;
+        const camera = new BABYLON.ArcRotateCamera(
+            "charCam",
+            Math.PI / 2,
+            Math.PI / 2.35,
+            4.2,
+            new BABYLON.Vector3(0, 1.0, 0),
+            scene
+        );
+        camera.lowerRadiusLimit = camera.upperRadiusLimit = 4.2;
+        camera.lowerBetaLimit = camera.upperBetaLimit = Math.PI / 2.35;
+
+        const hemiLight = new BABYLON.HemisphericLight("hemiLight", new BABYLON.Vector3(0, 1, 0), scene);
+        hemiLight.intensity = 1.15;
+
+        const dirLight = new BABYLON.DirectionalLight("dirLight", new BABYLON.Vector3(-0.5, -1, 0.5), scene);
+        dirLight.position = new BABYLON.Vector3(2, 4, -2);
+        dirLight.intensity = 0.85;
+
+        // Contenedor del personaje: solo este rota al arrastrar
+        characterRoot = new BABYLON.TransformNode("characterRoot", scene);
+        characterRoot.rotationQuaternion = null;
+
+        BABYLON.SceneLoader.ImportMesh(
+            "",
+            "assets/3d/characters/",
+            "personaje.glb",
+            scene,
+            (meshes) => {
+                meshes.forEach((m) => {
+                    if (!m.parent) {
+                        m.parent = characterRoot;
+                    }
+                    // Evita que un rotationQuaternion interno bloquee rotation.y
+                    if (m.rotationQuaternion) {
+                        m.rotation = m.rotationQuaternion.toEulerAngles();
+                        m.rotationQuaternion = null;
+                    }
+                });
+
+                const bounds = characterRoot.getHierarchyBoundingVectors(true);
+                const size = bounds.max.subtract(bounds.min);
+                const maxDim = Math.max(size.x, size.y, size.z);
+                if (maxDim > 0) {
+                    characterRoot.scaling.setAll(2.0 / maxDim);
                 }
 
-                ship.src = frames[currentFrame];
-                startX = e.clientX;
+                const newBounds = characterRoot.getHierarchyBoundingVectors(true);
+                const center = newBounds.min.add(newBounds.max).scale(0.5);
+                characterRoot.position.x -= center.x;
+                characterRoot.position.z -= center.z;
+                characterRoot.position.y -= newBounds.min.y;
+            },
+            null,
+            (scene, message, exception) => {
+                console.error("❌ Error cargando modelo 3D:", message, exception);
             }
-        });
+        );
 
-        const stopDragging = (e) => {
+        let isDragging = false;
+        let didDrag = false;
+        let startX = 0;
+        let lastX = 0;
+
+        characterCanvas.style.touchAction = "none";
+
+        characterCanvas.addEventListener("pointerdown", (e) => {
+            console.log("👆 pointerdown en canvas", e.clientX);
+            e.preventDefault();
+            e.stopPropagation();
+            isDragging = true;
+            didDrag = false;
+            startX = e.clientX;
+            lastX = e.clientX;
+            try { characterCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+        }, { passive: false });
+
+        characterCanvas.addEventListener("pointermove", (e) => {
+            if (!isDragging || !characterRoot) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const dx = e.clientX - lastX;
+            lastX = e.clientX;
+            if (Math.abs(e.clientX - startX) > 5) {
+                didDrag = true;
+            }
+            characterRoot.rotation.y -= dx * 0.02;
+            console.log("🔄 rotando Y:", characterRoot.rotation.y.toFixed(2));
+        }, { passive: false });
+
+        const finishDrag = (e) => {
+            if (!isDragging) return;
+            e.stopPropagation();
             isDragging = false;
-            try { ship.releasePointerCapture(e.pointerId); } catch (_) {}
+            try { characterCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+
+            // Si solo tocó sin arrastrar, abre skins.html
+            if (!didDrag) {
+                playClickSound();
+                location.href = "skins.html";
+            }
         };
 
-        ship.addEventListener("pointerup", stopDragging);
-        ship.addEventListener("pointercancel", stopDragging);
+        characterCanvas.addEventListener("pointerup", finishDrag);
+        characterCanvas.addEventListener("pointercancel", finishDrag);
+
+        if (shipSkinLink) {
+            shipSkinLink.addEventListener("click", (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+            });
+        }
+
+        engine.runRenderLoop(() => {
+            scene.render();
+        });
+
+        window.addEventListener("resize", () => {
+            engine.resize();
+        });
     }
 
     // ===========================
@@ -182,15 +298,13 @@ document.addEventListener("DOMContentLoaded", () => {
     // ===========================
     // EMOTE
     // ===========================
-    const emoteBtn = document.getElementById("emoteBtn");
-    const emoteVideo = document.getElementById("emoteVideo");
-
-    if (emoteBtn && emoteVideo && ship) {
+    const active3dView = characterCanvas || ship;
+    if (emoteBtn && emoteVideo && active3dView) {
         emoteBtn.addEventListener("click", () => {
             clickSound.currentTime = 0;
             clickSound.play().catch(() => {});
 
-            ship.style.display = "none";
+            active3dView.style.display = "none";
             emoteVideo.style.display = "block";
             emoteVideo.currentTime = 0;
 
@@ -201,7 +315,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
         emoteVideo.addEventListener("ended", () => {
             emoteVideo.style.display = "none";
-            ship.style.display = "block";
+            active3dView.style.display = "block";
+            if (engine) engine.resize();
         });
     }
 });
