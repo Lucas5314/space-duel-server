@@ -7,6 +7,7 @@
   const localVideo = document.getElementById("localVideo");
   const remoteVideo = document.getElementById("remoteVideo");
   const statusEl = document.getElementById("status");
+  const searchingOverlay = document.getElementById("searchingOverlay");
 
   const socket =
     window.socket ||
@@ -15,10 +16,20 @@
       : null);
   window.socket = socket;
 
+  const TURN_CONFIG = {
+    urls: [
+      "turn:tu-servidor-turn.com:3478?transport=udp",
+      "turn:tu-servidor-turn.com:3478?transport=tcp"
+    ],
+    username: "TU_USUARIO_TURN",
+    credential: "TU_CONTRASEÑA_O_CREDENTIAL_TURN"
+  };
+
   const rtcConfig = {
     iceServers: [
       { urls: "stun:stun.l.google.com:19302" },
-      { urls: "stun:stun1.l.google.com:19302" }
+      { urls: "stun:stun1.l.google.com:19302" },
+      TURN_CONFIG
     ]
   };
 
@@ -31,6 +42,12 @@
   function setStatus(text) {
     if (statusEl) {
       statusEl.textContent = text;
+    }
+  }
+
+  function setSearchingOverlay(visible) {
+    if (searchingOverlay) {
+      searchingOverlay.style.display = visible ? "flex" : "none";
     }
   }
 
@@ -155,6 +172,7 @@
       if (remoteVideo && event.streams && event.streams[0]) {
         remoteVideo.playsInline = true;
         remoteVideo.srcObject = event.streams[0];
+        setSearchingOverlay(false);
       }
     };
 
@@ -172,6 +190,7 @@
       const state = peerConnection.connectionState;
       if (state === "failed" || state === "disconnected") {
         cleanupPeer();
+        setSearchingOverlay(true);
         setStatus("⚡ Conexión interrumpida");
       }
     };
@@ -242,6 +261,7 @@
     cleanupPeer();
     currentRoom = null;
     isSearching = true;
+    setSearchingOverlay(true);
 
     const identity = getIdentity();
     setStatus("🔎 Buscando pareja...");
@@ -255,6 +275,7 @@
     cleanupPeer();
     currentRoom = null;
     isSearching = true;
+    setSearchingOverlay(true);
 
     const identity = getIdentity();
     setStatus("⏭️ Buscando otra pareja...");
@@ -268,6 +289,7 @@
     cleanupPeer();
     currentRoom = null;
     isSearching = false;
+    setSearchingOverlay(true);
 
     setStatus("🟢 Conectado (libre)");
     socket.emit("leave-call");
@@ -288,11 +310,13 @@
       cleanupPeer();
       currentRoom = null;
       isSearching = false;
+      setSearchingOverlay(true);
       setStatus("🔴 Desconectado");
     });
 
     socket.on("searching-partner", () => {
       isSearching = true;
+      setSearchingOverlay(true);
       setStatus("🔎 Buscando pareja...");
     });
 
@@ -301,6 +325,7 @@
       currentRoom = data.room || null;
       window.room = currentRoom;
       isSearching = false;
+      setSearchingOverlay(false);
 
       const peerName = data.peerUsername || "Usuario";
       setStatus(`🎥 En llamada con ${peerName}`);
@@ -315,6 +340,7 @@
       currentRoom = null;
       window.room = null;
       isSearching = true;
+      setSearchingOverlay(true);
       setStatus("👋 La otra persona pasó. Buscando...");
     });
 
@@ -323,6 +349,7 @@
       currentRoom = null;
       window.room = null;
       isSearching = false;
+      setSearchingOverlay(true);
       setStatus("🟢 Conectado (libre)");
     });
 
@@ -348,14 +375,6 @@
   } else {
     setStatus("⚠️ Error: Socket.IO no disponible");
   }
-
-  window.addEventListener("load", async () => {
-    try {
-      await initCamera();
-    } catch (_) {
-      // El estado ya se muestra en setStatus
-    }
-  });
 
   window.videollamada = {
     initCamera,

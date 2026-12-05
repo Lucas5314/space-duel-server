@@ -28,7 +28,7 @@ const io = new Server(server, {
     }
 });
 
-app.use(express.json());
+app.use(express.json({ limit: "2mb" }));
 app.use(cors());
 
 // ======================================
@@ -286,6 +286,111 @@ app.post("/api/purchases/subscription", async (req, res) => {
 });
 
 // ======================================
+// PERFIL Y USUARIOS DE CHAT DESDE SUPABASE
+// ======================================
+
+app.get("/api/chat/users", async (req, res) => {
+    const excludeId = Number(req.query.excludeId);
+
+    try {
+        const result = Number.isInteger(excludeId) && excludeId > 0
+            ? await db.query(
+                `SELECT id, username, avatar_url, bio
+                 FROM public.players
+                 WHERE id <> $1
+                 ORDER BY id DESC`,
+                [excludeId]
+            )
+            : await db.query(
+                `SELECT id, username, avatar_url, bio
+                 FROM public.players
+                 ORDER BY id DESC`
+            );
+
+        return res.json({
+            success: true,
+            users: result.rows
+        });
+    } catch (error) {
+        console.error("ERROR CARGANDO USUARIOS DE CHAT:", error);
+        return res.status(500).json({
+            success: false,
+            error: "CHAT_USERS_LOAD_ERROR"
+        });
+    }
+});
+
+app.post("/api/player/:id/avatar", upload.single("avatar"), async (req, res) => {
+    const playerId = Number(req.params.id);
+    if (!Number.isInteger(playerId) || !req.file) {
+        return res.status(400).json({ success: false, error: "INVALID_AVATAR_UPLOAD" });
+    }
+
+    const avatarUrl = "/uploads/" + req.file.filename;
+
+    try {
+        const updated = await db.query(
+            `UPDATE public.players
+             SET avatar_url = $1
+             WHERE id = $2
+             RETURNING *`,
+            [avatarUrl, playerId]
+        );
+
+        if (updated.rows.length === 0) {
+            return res.status(404).json({ success: false, error: "PLAYER_NOT_FOUND" });
+        }
+
+        return res.json({
+            success: true,
+            avatarUrl,
+            player: updated.rows[0]
+        });
+    } catch (error) {
+        console.error("ERROR GUARDANDO AVATAR:", error);
+        return res.status(500).json({ success: false, error: "AVATAR_SAVE_ERROR" });
+    }
+});
+
+app.post("/api/player/:id/profile", async (req, res) => {
+    const playerId = Number(req.params.id);
+    if (!Number.isInteger(playerId)) {
+        return res.status(400).json({ success: false, error: "INVALID_PLAYER_ID" });
+    }
+
+    const cleanBio = typeof req.body?.bio === "string"
+        ? req.body.bio.trim().slice(0, 220)
+        : null;
+
+    const cleanAvatar = typeof req.body?.avatarUrl === "string"
+        ? req.body.avatarUrl.trim()
+        : null;
+
+    try {
+        const updated = await db.query(
+            `UPDATE public.players
+             SET bio = COALESCE($1, bio),
+                 avatar_url = COALESCE($2, avatar_url)
+             WHERE id = $3
+             RETURNING *`,
+            [cleanBio, cleanAvatar, playerId]
+        );
+
+        if (updated.rows.length === 0) {
+            return res.status(404).json({ success: false, error: "PLAYER_NOT_FOUND" });
+        }
+
+        return res.json({
+            success: true,
+            player: updated.rows[0]
+        });
+    } catch (error) {
+        console.error("ERROR ACTUALIZANDO PERFIL:", error);
+        return res.status(500).json({ success: false, error: "PROFILE_SAVE_ERROR" });
+    }
+});
+
+// ======================================
 // CHAT GLOBAL (PERSISTENCIA EN SUPABASE)
 // ======================================
 
@@ -308,7 +413,7 @@ app.get("/api/chat/global", async (req, res) => {
 });
 
 // ======================================
-// SOCKET.IO - MATCHMAKING, SALAS Y CHAT GLOBAL
+// SOCKET.IO - MATCHMAKING, SALAS, CHAT DIRECTO Y GLOBAL
 // ======================================
 
 const matchmaking = createMatchmaking(io, {
@@ -317,11 +422,52 @@ const matchmaking = createMatchmaking(io, {
 
 const roomsHandler = createRoomsHandler(io, matchmaking);
 
+// Mensajes en tránsito en memoria: se eliminan al recibir chat:ack
+const ephemeralMessages = new Map();
+
 io.on("connection", (socket) => {
     console.log("Nuevo usuario:", socket.id);
 
     matchmaking.registerSocket(socket);
     roomsHandler.registerSocket(socket);
+
+    const queryUserId = socket.handshake?.query?.userId;
+    if (queryUserId) {
+        const cleanId = String(queryUserId);
+        socket.data.userId = cleanId;
+        socket.join(`user:${cleanId}`);
+    }
+
+    socket.on("chat:register", ({ userId } = {}) => {
+        if (!userId) return;
+        const cleanId = String(userId);
+        socket.data.userId = cleanId;
+        socket.join(`user:${cleanId}`);
+    });
+
+    socket.on("chat:send", (payload = {}) => {
+        const { id, senderId, targetUserId, text, timestamp } = payload;
+        const cleanText = typeof text === "string" ? text.trim() : "";
+        if (!id || !targetUserId || !cleanText) return;
+
+        const cleanPayload = {
+            id: String(id),
+            senderId: String(senderId || socket.data.userId || ""),
+            targetUserId: String(targetUserId),
+            text: cleanText.slice(0, 500),
+            timestamp: timestamp || Date.now()
+        };
+
+        if (!cleanPayload.senderId) return;
+
+        ephemeralMessages.set(cleanPayload.id, cleanPayload);
+        io.to(`user:${cleanPayload.targetUserId}`).emit("chat:message", cleanPayload);
+    });
+
+    socket.on("chat:ack", ({ messageId } = {}) => {
+        if (!messageId) return;
+        ephemeralMessages.delete(String(messageId));
+    });
 
     socket.on("global-message", async (data) => {
         const text = (data?.message || "").trim();

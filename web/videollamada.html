@@ -1,33 +1,33 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>MiniOmegle</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style/videollamada.css">
 </head>
 <body>
 
-    <!-- APLICACIÓN PRINCIPAL -->
+    <!-- APLICACIÃ“N PRINCIPAL -->
     <div id="app" style="display: flex;">
 
         <!-- HEADER SUPERIOR -->
         <header id="topHeader">
-            <img src="img/logo.png" alt="Logo" id="headerLogo">
-            <div id="status">🔴 Desconectado</div>
-            <button id="reportBtn" title="Reportar usuario">⚠️</button>
+            <img src="assets/intro/ruby.png" alt="Logo" id="headerLogo">
+            <div id="status">ðŸ”´ Desconectado</div>
+            <button id="reportBtn" title="Reportar usuario">âš ï¸</button>
         </header>
 
-        <!-- ÁREA DE CÁMARAS (50% ARRIBA / 50% ABAJO) -->
+        <!-- ÃREA DE CÃMARAS (50% ARRIBA / 50% ABAJO) -->
         <main id="videoContainer">
 
-            <!-- CÁMARA DEL OTRO (ARRIBA) -->
+            <!-- CÃMARA DEL OTRO (ARRIBA) -->
             <div class="cameraBox" id="remoteBox">
                 <video id="remoteVideo" autoplay playsinline></video>
                 <div id="searchingOverlay">Buscando a alguien...</div>
             </div>
 
-            <!-- TU CÁMARA (ABAJO) -->
+            <!-- TU CÃMARA (ABAJO) -->
             <div class="cameraBox" id="localBox">
                 <video id="localVideo" autoplay muted playsinline></video>
             </div>
@@ -36,7 +36,7 @@
 
         <!-- BARRA INFERIOR: SKIP + CAJA DE TEXTO -->
         <footer id="bottomBar">
-            <button id="skipBtn" type="button">⏭️ Skip</button>
+            <button id="skipBtn" type="button">â­ï¸ Skip</button>
             <form id="chatForm">
                 <input
                     type="text"
@@ -44,16 +44,15 @@
                     placeholder="Escribe un mensaje..."
                     autocomplete="off"
                 >
-                <button type="submit" id="sendBtn">➤</button>
+                <button type="submit" id="sendBtn">âž¤</button>
             </form>
         </footer>
 
     </div>
 
     <!-- SCRIPTS -->
-    <script src="/socket.io/socket.io.js"></script>
-    <script src="videollamada.js"></script>
-    <script src="app.js"></script>
+    <script src="https://space-duel-server-1.onrender.com/socket.io/socket.io.js"></script>
+    <script src="js/videollamada.js"></script>
 
     <script>
         const skipBtn = document.getElementById("skipBtn");

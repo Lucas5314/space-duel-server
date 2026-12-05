@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Perfil - Laugh Battles</title>
+    <link rel="stylesheet" href="style/perfil.css">
+</head>
+<body>
+    <div id="profileApp">
+        <header id="profileHeader">
+            <button type="button" id="backBtn" aria-label="Volver">←</button>
+            <span id="headerTitle">Perfil</span>
+        </header>
+
+        <main id="profileContent">
+            <div class="avatar-wrapper">
+                <img id="profileAvatar" src="" alt="Foto de perfil" class="profile-avatar">
+                <label id="changePhotoLabel" class="photo-btn hidden" for="avatarInput">Cambiar foto</label>
+                <input type="file" id="avatarInput" accept="image/*" class="hidden">
+            </div>
+
+            <h1 id="profileName">Cargando...</h1>
+
+            <p id="profileBioText" class="bio-text"></p>
+
+            <div id="editBioSection" class="edit-section hidden">
+                <textarea id="bioInput" rows="3" maxlength="220" placeholder="Escribe una descripción sobre ti..."></textarea>
+                <button type="button" id="saveProfileBtn" class="primary-btn">Guardar perfil</button>
+                <span id="saveStatus" class="status-msg"></span>
+            </div>
+
+            <button type="button" id="sendMessageBtn" class="primary-btn hidden">Mandar mensaje</button>
+        </main>
+    </div>
+
+    <script src="js/perfil.js"></script>
+</body>
+</html>

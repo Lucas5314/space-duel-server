@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chat - Laugh Battles</title>
+    <link rel="stylesheet" href="style/chat.css">
+</head>
+<body>
+    <div id="chatApp">
+        <!-- VISTA 1: LISTA DE PERSONAS -->
+        <section id="userListView" class="view active">
+            <header id="usersHeader">
+                <span id="usersTitle">Personas</span>
+                <span id="usersStatus">Cargando...</span>
+            </header>
+            <div id="userList" role="list"></div>
+        </section>
+
+        <!-- VISTA 2: SALA DE CHAT (SE ABRE AL HACER CLIC) -->
+        <section id="chatRoomView" class="view">
+            <header id="chatHeader">
+                <button type="button" id="backToUsersBtn" aria-label="Volver a la lista">←</button>
+                <img id="peerAvatar" src="" alt="" class="avatar-sm">
+                <div class="peer-meta">
+                    <span id="chatTitle">Chat</span>
+                    <span id="chatStatus">Conectando...</span>
+                </div>
+            </header>
+
+            <main id="messages" aria-live="polite"></main>
+
+            <form id="chatForm">
+                <input
+                    type="text"
+                    id="messageInput"
+                    placeholder="Escribe un mensaje..."
+                    autocomplete="off"
+                    maxlength="500"
+                >
+                <button type="submit" id="sendBtn" aria-label="Enviar mensaje">➤</button>
+            </form>
+        </section>
+    </div>
+
+    <script src="https://space-duel-server-1.onrender.com/socket.io/socket.io.js"></script>
+    <script src="js/chat.js"></script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Premium - Laugh Battles</title>
+    <link rel="stylesheet" href="style/premium.css">
+</head>
+<body>
+    <div id="premiumApp">
+        <header class="top-bar">
+            <button type="button" id="backBtn" class="back-btn" aria-label="Volver">←</button>
+            <h1 class="top-title">Premium</h1>
+            <span id="subStatus" class="status-pill">Cargando...</span>
+        </header>
+
+        <main class="benefits-main">
+            <div class="hero-badge">⭐ PASE PREMIUM</div>
+            <h2 class="hero-heading">Disfruta sin límites</h2>
+            <p class="hero-subtitle">Mejora tu experiencia en videochat, perfiles y mensajes.</p>
+
+            <section class="benefits-list" aria-label="Beneficios Premium">
+                <article class="benefit-card">
+                    <span class="benefit-icon" aria-hidden="true">🚫</span>
+                    <div class="benefit-info">
+                        <h3>Sin anuncios</h3>
+                        <p>Navega y entra a salas sin interrupciones publicitarias.</p>
+                    </div>
+                </article>
+
+                <article class="benefit-card">
+                    <span class="benefit-icon" aria-hidden="true">⚡</span>
+                    <div class="benefit-info">
+                        <h3>Prioridad para conectar</h3>
+                        <p>Encuentra personas más rápido y destaca en la comunidad.</p>
+                    </div>
+                </article>
+
+                <article class="benefit-card">
+                    <span class="benefit-icon" aria-hidden="true">✨</span>
+                    <div class="benefit-info">
+                        <h3>Insignia y perfil destacado</h3>
+                        <p>Muestra tu estado Premium al conocer gente nueva.</p>
+                    </div>
+                </article>
+            </section>
+        </main>
+
+        <footer class="checkout-footer">
+            <div class="price-row">
+                <span class="price-main">R$ 3,00</span>
+                <span class="price-period">/ mes</span>
+            </div>
+            <button type="button" id="subscribeBtn" class="subscribe-btn" data-product="no_ads_monthly_5">
+                Assinar Premium · R$ 3,00/mês
+            </button>
+            <p class="legal-note">Renovación mensual vía Google Play. Cancela cuando quieras.</p>
+        </footer>
+    </div>
+
+    <script type="module" src="js/premium.js"></script>
+</body>
+</html>
