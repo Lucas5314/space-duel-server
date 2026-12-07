@@ -1,83 +1,133 @@
-// ================= ADMOB (CAPACITOR 8 FIX REAL) =================
+// ================= ADMOB + CONTADORES (15 MENSAJES / 5 SKIPS) =================
 
-let matchCount = 0;
+const ADS_API_URL = "https://space-duel-server-1.onrender.com";
+const INTERSTITIAL_AD_ID = "ca-app-pub-9974496135349488/6520313527";
+
+const MESSAGE_AD_INTERVAL = 15;
+const SKIP_AD_INTERVAL = 5;
+
+const MSG_COUNT_KEY = "lb_ad_msg_count";
+const SKIP_COUNT_KEY = "lb_ad_skip_count";
+
 let AdMobReady = false;
 
-async function initAdMob(){
-
+async function initAdMob() {
   console.log("=== INIT ADMOB ===");
 
-  try{
-
-    if(!window.Capacitor?.Plugins){
-
+  try {
+    if (!window.Capacitor?.Plugins) {
       console.log("Capacitor Plugins NO encontrados");
       return;
-
     }
 
-    console.log("Capacitor encontrado");
-
     const { AdMob } = window.Capacitor.Plugins;
-
-    console.log("Inicializando AdMob...");
-
     await AdMob.initialize({
       requestTrackingAuthorization: true,
       initializeForTesting: false
     });
 
     AdMobReady = true;
-
     console.log("AdMob listo");
-
-  }catch(e){
-
+  } catch (e) {
     console.log("Error inicializando AdMob:", e);
-
   }
-
 }
 
 document.addEventListener("DOMContentLoaded", initAdMob);
 
-async function showInterstitialAd(){
+function hasActiveNoAdsLocal() {
+  try {
+    const raw = localStorage.getItem("player");
+    if (!raw) return false;
+    const player = JSON.parse(raw);
+    if (!player?.no_ads_until) return false;
+    return new Date(player.no_ads_until).getTime() > Date.now();
+  } catch (_) {
+    return false;
+  }
+}
 
+async function shouldShowAds() {
+  if (hasActiveNoAdsLocal()) {
+    return false;
+  }
+
+  try {
+    const raw = localStorage.getItem("player");
+    const player = raw ? JSON.parse(raw) : null;
+    const playerId = player?.id ? Number(player.id) : null;
+
+    if (!Number.isInteger(playerId)) {
+      return true;
+    }
+
+    const res = await fetch(`${ADS_API_URL}/api/player/${playerId}/subscription`);
+    const data = await res.json();
+
+    if (data?.success) {
+      if (data.noAdsUntil && player) {
+        player.no_ads_until = data.noAdsUntil;
+        localStorage.setItem("player", JSON.stringify(player));
+      }
+      return !Boolean(data.noAdsActive);
+    }
+  } catch (_) {
+    // Si falla la red, no bloquea el flujo normal
+  }
+
+  return true;
+}
+
+async function showInterstitialAd() {
   console.log("=== showInterstitialAd() ===");
 
-  if(!AdMobReady){
-
+  if (!AdMobReady) {
     console.log("AdMobReady = FALSE");
     return;
-
   }
 
-  console.log("AdMobReady = TRUE");
-
-  try{
-
+  try {
     const { AdMob } = window.Capacitor.Plugins;
-
-    console.log("Preparando anuncio...");
-
-    await AdMob.prepareInterstitial({
-
-      adId: "ca-app-pub-9974496135349488/6520313527"
-
-    });
-
-    console.log("Anuncio preparado");
-
-    console.log("Mostrando anuncio...");
-
+    await AdMob.prepareInterstitial({ adId: INTERSTITIAL_AD_ID });
     await AdMob.showInterstitial();
-
     console.log("Anuncio mostrado");
-
-  }catch(e){
-
+  } catch (e) {
     console.log("ERROR mostrando anuncio:", e);
+  }
+}
 
+async function trackAndMaybeShowAd(storageKey, interval) {
+  let count = 0;
+  try {
+    count = Number(localStorage.getItem(storageKey) || "0") + 1;
+    localStorage.setItem(storageKey, String(count));
+  } catch (_) {
+    count += 1;
   }
 
+  if (count < interval) {
+    return;
+  }
+
+  try {
+    localStorage.setItem(storageKey, "0");
+  } catch (_) {}
+
+  const allowed = await shouldShowAds();
+  if (!allowed) {
+    console.log("Usuario con suscripción activa: se omite anuncio.");
+    return;
+  }
+
+  await showInterstitialAd();
+}
+
+// Llamar cada vez que el usuario envía un mensaje en el chat
+function onChatMessageSent() {
+  return trackAndMaybeShowAd(MSG_COUNT_KEY, MESSAGE_AD_INTERVAL);
+}
+
+// Llamar cada vez que el usuario hace "skip" / saltar en videochat
+function onVideochatSkip() {
+  return trackAndMaybeShowAd(SKIP_COUNT_KEY, SKIP_AD_INTERVAL);
 }

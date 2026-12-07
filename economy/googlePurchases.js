@@ -1,39 +1,32 @@
 // ================================
-// GOOGLE PLAY - COMPRAS DE MONEDAS
+// GOOGLE PLAY - SUSCRIPCIONES
 // ================================
 
-const COIN_PACKS = {
+const SUBSCRIPTION_PLANS = {
 
-    "603": {
-        coins: 600
-    },
-
-    coins_1200: {
-        coins: 1200
+    premium: {
+        productId: "premium",
+        defaultPlanId: "premium-mensual",
+        grantDays: 30
     }
 
 };
 
 
 // ================================
-// OBTENER PAQUETE
+// OBTENER Y VALIDAR SUSCRIPCIÓN
 // ================================
 
-function getCoinPack(productId){
+function getSubscriptionConfig(productId) {
 
-    return COIN_PACKS[productId] || null;
+    return SUBSCRIPTION_PLANS[productId] || null;
 
 }
 
-
-// ================================
-// VALIDAR PRODUCTO
-// ================================
-
-function isValidProduct(productId){
+function isValidSubscription(productId) {
 
     return Boolean(
-        COIN_PACKS[productId]
+        SUBSCRIPTION_PLANS[productId]
     );
 
 }
@@ -41,8 +34,8 @@ function isValidProduct(productId){
 
 module.exports = {
 
-    COIN_PACKS,
-    getCoinPack,
-    isValidProduct
+    SUBSCRIPTION_PLANS,
+    getSubscriptionConfig,
+    isValidSubscription
 
 };

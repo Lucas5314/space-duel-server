@@ -7,9 +7,8 @@ const PURCHASE_TYPE = {
 };
 
 const API_URL = "https://space-duel-server-1.onrender.com";
-const SUBSCRIPTION_SKU = "no_ads_monthly_5";
-const PENDING_SUB_KEY = "pending_google_subscription";
-
+const SUBSCRIPTION_SKU = "premium";
+const SUBSCRIPTION_PLAN_ID = "premium-mensual";
 const clickSound = new Audio("assets/audio/click.m4a");
 clickSound.volume = 0.4;
 
@@ -83,6 +82,20 @@ async function comprobarGooglePlay() {
     }
 }
 
+function extraerPrecioProducto(product) {
+    if (!product || typeof product !== "object") return null;
+    if (product.priceString) return product.priceString;
+
+    const basePlan = Array.isArray(product.subscriptionOfferDetails)
+        ? product.subscriptionOfferDetails.find((o) =>
+            !SUBSCRIPTION_PLAN_ID || o?.basePlanId === SUBSCRIPTION_PLAN_ID
+          ) || product.subscriptionOfferDetails[0]
+        : null;
+
+    const pricingPhase = basePlan?.pricingPhases?.pricingPhaseList?.[0];
+    return pricingPhase?.formattedPrice || null;
+}
+
 async function cargarSuscripcionEnPlay() {
     if (!NativePurchases || typeof NativePurchases.getProducts !== "function") return;
 
@@ -93,13 +106,16 @@ async function cargarSuscripcionEnPlay() {
         });
 
         const found = Array.isArray(products)
-            ? products.find((p) => p.identifier === SUBSCRIPTION_SKU)
+            ? products.find((p) => (p.identifier || p.productId) === SUBSCRIPTION_SKU)
             : null;
 
         if (found) {
             subProductAvailable = true;
-            if (subscribeBtn && found.priceString) {
-                subscribeBtn.textContent = `Suscribirse (${found.priceString}/mes)`;
+            const priceLabel = extraerPrecioProducto(found);
+            if (subscribeBtn) {
+                subscribeBtn.textContent = priceLabel
+                    ? `Suscribirse (${priceLabel}/mes)`
+                    : "Suscribirse a Premium";
             }
         }
         refreshButtonState();
@@ -119,6 +135,7 @@ async function validarSuscripcionEnBackend(productId, purchaseToken) {
         body: JSON.stringify({
             playerId,
             productId,
+            planId: SUBSCRIPTION_PLAN_ID || undefined,
             purchaseToken
         })
     });
@@ -133,6 +150,9 @@ async function validarSuscripcionEnBackend(productId, purchaseToken) {
     if (data.player) {
         savedPlayer = data.player;
         localStorage.setItem("player", JSON.stringify(data.player));
+    } else if (data.noAdsUntil) {
+        savedPlayer = { ...(savedPlayer || {}), no_ads_until: data.noAdsUntil };
+        localStorage.setItem("player", JSON.stringify(savedPlayer));
     }
 
     setStatusText(Boolean(data.noAdsActive), data.noAdsUntil);
@@ -204,12 +224,18 @@ async function comprarSuscripcion() {
             JSON.stringify({ productId: SUBSCRIPTION_SKU, playerId, ts: Date.now() })
         );
 
-        const transaction = await NativePurchases.purchaseProduct({
+        const purchaseOptions = {
             productIdentifier: SUBSCRIPTION_SKU,
             productType: PURCHASE_TYPE.SUBS,
             quantity: 1,
             autoAcknowledgePurchases: true
-        });
+        };
+
+        if (SUBSCRIPTION_PLAN_ID) {
+            purchaseOptions.planIdentifier = SUBSCRIPTION_PLAN_ID;
+        }
+
+        const transaction = await NativePurchases.purchaseProduct(purchaseOptions);
 
         const purchaseToken = transaction?.purchaseToken || transaction?.token;
         await validarSuscripcionEnBackend(SUBSCRIPTION_SKU, purchaseToken);

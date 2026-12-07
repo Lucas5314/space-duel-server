@@ -12,42 +12,62 @@ async function hasPurchaseToken(purchaseToken) {
     return result.rows.length > 0;
 }
 
-async function registerPurchase({
+async function registerSubscriptionPurchase({
     playerId,
     productId,
     purchaseToken,
-    coins
+    noAdsUntil
 }) {
-    const result = await db.query(
-        `INSERT INTO google_purchases
-            (player_id, product_id, purchase_token, coins)
-         VALUES
-            ($1, $2, $3, $4)
-         ON CONFLICT (purchase_token)
-         DO NOTHING
-         RETURNING *`,
-        [
-            playerId,
-            productId,
-            purchaseToken,
-            coins
-        ]
-    );
+    const client = await db.connect();
 
-    if (result.rows.length === 0) {
+    try {
+        await client.query("BEGIN");
+
+        const purchaseResult = await client.query(
+            `INSERT INTO google_purchases
+                (player_id, product_id, purchase_token, coins)
+             VALUES
+                ($1, $2, $3, 0)
+             ON CONFLICT (purchase_token)
+             DO UPDATE SET
+                player_id = EXCLUDED.player_id,
+                product_id = EXCLUDED.product_id
+             RETURNING *`,
+            [
+                playerId,
+                productId,
+                purchaseToken
+            ]
+        );
+
+        const playerResult = await client.query(
+            `UPDATE players
+             SET no_ads_until = GREATEST(COALESCE(no_ads_until, NOW()), $2::timestamptz),
+                 premium_purchase_token = $3
+             WHERE id = $1
+             RETURNING *`,
+            [
+                playerId,
+                noAdsUntil,
+                purchaseToken
+            ]
+        );
+
+        await client.query("COMMIT");
+
         return {
-            created: false,
-            purchase: null
+            purchase: purchaseResult.rows[0] || null,
+            player: playerResult.rows[0] || null
         };
+    } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+    } finally {
+        client.release();
     }
-
-    return {
-        created: true,
-        purchase: result.rows[0]
-    };
 }
 
 module.exports = {
     hasPurchaseToken,
-    registerPurchase
+    registerSubscriptionPurchase
 };

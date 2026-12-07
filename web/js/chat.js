@@ -23,6 +23,17 @@ const button = document.getElementById("sendBtn");
 const messages = document.getElementById("messages");
 const form = document.getElementById("chatForm");
 
+function resolveAvatarUrl(user) {
+    if (!user || typeof user !== "object") return DEFAULT_AVATAR;
+    const raw = user.avatar_url || user.photo_url || user.avatar || user.photo || "";
+    const trimmed = typeof raw === "string" ? raw.trim() : "";
+    if (!trimmed) return DEFAULT_AVATAR;
+    if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("data:")) {
+        return trimmed;
+    }
+    return `${SERVER_URL}${trimmed.startsWith("/") ? "" : "/"}${trimmed}`;
+}
+
 function getCurrentPlayer() {
     try {
         const raw = localStorage.getItem("player");
@@ -32,7 +43,7 @@ function getCurrentPlayer() {
         return {
             id: String(parsed.id),
             username: parsed.username || `Jugador ${parsed.id}`,
-            avatarUrl: parsed.avatar_url || parsed.photo_url || null
+            avatarUrl: resolveAvatarUrl(parsed)
         };
     } catch (_) {
         return null;
@@ -72,6 +83,29 @@ function saveToPairCache(otherUserId, msg) {
     } catch (_) {}
 }
 
+function getChattedUserIds() {
+    if (!myUserId) return new Set();
+    const prefix = `lb_chat_${myUserId}_`;
+    const ids = new Set();
+
+    try {
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (!key || !key.startsWith(prefix)) continue;
+
+            const otherId = key.slice(prefix.length);
+            if (!otherId) continue;
+
+            const history = loadPairCache(otherId);
+            if (Array.isArray(history) && history.length > 0) {
+                ids.add(String(otherId));
+            }
+        }
+    } catch (_) {}
+
+    return ids;
+}
+
 function renderMessage({ text, sender }) {
     if (!messages) return;
     const div = document.createElement("div");
@@ -85,11 +119,15 @@ function openChatWithUser(user) {
     selectedUser = {
         id: String(user.id),
         username: user.username || `Jugador ${user.id}`,
-        avatar: user.avatar_url || user.photo_url || DEFAULT_AVATAR
+        avatar: resolveAvatarUrl(user)
     };
 
     if (chatTitleEl) chatTitleEl.textContent = selectedUser.username;
     if (peerAvatarEl) {
+        peerAvatarEl.onerror = () => {
+            peerAvatarEl.onerror = null;
+            peerAvatarEl.src = DEFAULT_AVATAR;
+        };
         peerAvatarEl.src = selectedUser.avatar;
         peerAvatarEl.alt = selectedUser.username;
     }
@@ -113,7 +151,7 @@ function showUserList() {
     loadUsers();
 }
 
-async function loadUsers() {
+async function loadUsers(preselectUserId = null) {
     if (!userListEl) return;
 
     if (!myUserId) {
@@ -121,7 +159,7 @@ async function loadUsers() {
         userListEl.innerHTML = "";
         const notice = document.createElement("div");
         notice.className = "empty-users";
-        notice.textContent = "Inicia sesión para ver jugadores disponibles.";
+        notice.textContent = "Inicia sesión para ver tus chats.";
         userListEl.appendChild(notice);
         return;
     }
@@ -142,42 +180,63 @@ async function loadUsers() {
             return;
         }
 
+        const chattedIds = getChattedUserIds();
+        const filteredUsers = data.users.filter((user) => chattedIds.has(String(user.id)));
+
+        filteredUsers.sort((a, b) => {
+            const histA = loadPairCache(String(a.id));
+            const histB = loadPairCache(String(b.id));
+            const lastA = histA.length ? (histA[histA.length - 1].timestamp || 0) : 0;
+            const lastB = histB.length ? (histB[histB.length - 1].timestamp || 0) : 0;
+            return lastB - lastA;
+        });
+
         userListEl.innerHTML = "";
 
-        if (data.users.length === 0) {
+        if (filteredUsers.length === 0) {
             if (usersStatusEl) usersStatusEl.textContent = "0";
             const empty = document.createElement("div");
             empty.className = "empty-users";
-            empty.textContent = "No hay otros jugadores disponibles por ahora.";
+            empty.textContent = "Aún no tienes conversaciones.";
             userListEl.appendChild(empty);
-            return;
+        } else {
+            if (usersStatusEl) usersStatusEl.textContent = `${filteredUsers.length}`;
+
+            filteredUsers.forEach((user) => {
+                const item = document.createElement("button");
+                item.type = "button";
+                item.className = "user-item";
+
+                const avatar = document.createElement("img");
+                avatar.className = "avatar-md";
+                avatar.onerror = () => {
+                    avatar.onerror = null;
+                    avatar.src = DEFAULT_AVATAR;
+                };
+                avatar.src = resolveAvatarUrl(user);
+                avatar.alt = user.username || "Jugador";
+
+                const name = document.createElement("span");
+                name.className = "user-name";
+                name.textContent = user.username || `Jugador ${user.id}`;
+
+                item.appendChild(avatar);
+                item.appendChild(name);
+
+                item.addEventListener("click", () => {
+                    openChatWithUser(user);
+                });
+
+                userListEl.appendChild(item);
+            });
         }
 
-        if (usersStatusEl) usersStatusEl.textContent = `${data.users.length}`;
-
-        data.users.forEach((user) => {
-            const item = document.createElement("button");
-            item.type = "button";
-            item.className = "user-item";
-
-            const avatar = document.createElement("img");
-            avatar.className = "avatar-md";
-            avatar.src = user.avatar_url || user.photo_url || DEFAULT_AVATAR;
-            avatar.alt = user.username || "Jugador";
-
-            const name = document.createElement("span");
-            name.className = "user-name";
-            name.textContent = user.username || `Jugador ${user.id}`;
-
-            item.appendChild(avatar);
-            item.appendChild(name);
-
-            item.addEventListener("click", () => {
-                openChatWithUser(user);
-            });
-
-            userListEl.appendChild(item);
-        });
+        if (preselectUserId) {
+            const found = data.users.find((u) => String(u.id) === String(preselectUserId));
+            if (found) {
+                openChatWithUser(found);
+            }
+        }
     } catch (_) {
         if (usersStatusEl) usersStatusEl.textContent = "Sin conexión";
     }
@@ -209,6 +268,10 @@ function sendMessage() {
 
     input.value = "";
     input.focus();
+
+    if (typeof onChatMessageSent === "function") {
+        onChatMessageSent();
+    }
 }
 
 if (socket) {
@@ -238,6 +301,8 @@ if (socket) {
 
         if (selectedUser && selectedUser.id === senderId) {
             renderMessage({ text: msgRecord.text, sender: "other" });
+        } else if (userListView && userListView.classList.contains("active")) {
+            loadUsers();
         }
 
         socket.emit("chat:ack", {
@@ -274,4 +339,5 @@ if (form) {
     });
 }
 
-loadUsers();
+const initialTargetUserId = new URLSearchParams(window.location.search).get("userId");
+loadUsers(initialTargetUserId);

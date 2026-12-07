@@ -17,6 +17,7 @@ const androidPublisher = google.androidpublisher({
     version: "v3",
     auth
 });
+
 console.log("🔥 GOOGLE PLAY CONFIG:");
 console.log("PACKAGE NAME:", PACKAGE_NAME);
 console.log(
@@ -29,28 +30,26 @@ console.log(
 );
 
 async function getProductPurchase(productId, purchaseToken) {
-console.log("🔥 VERIFICANDO PARÁMETROS:");
-console.log("PACKAGE:", PACKAGE_NAME);
-console.log("PRODUCT:", productId);
-console.log("TOKEN RECIBIDO:", !!purchaseToken);
-    const response =
-        await androidPublisher.purchases.products.get({
-            packageName: PACKAGE_NAME,
-            productId,
-            token: purchaseToken
-        });
+    console.log("🔥 VERIFICANDO PARÁMETROS:");
+    console.log("PACKAGE:", PACKAGE_NAME);
+    console.log("PRODUCT:", productId);
+    console.log("TOKEN RECIBIDO:", !!purchaseToken);
+
+    const response = await androidPublisher.purchases.products.get({
+        packageName: PACKAGE_NAME,
+        productId,
+        token: purchaseToken
+    });
 
     return response.data;
 }
 
 async function consumeProduct(productId, purchaseToken) {
-
-    const response =
-        await androidPublisher.purchases.products.consume({
-            packageName: PACKAGE_NAME,
-            productId,
-            token: purchaseToken
-        });
+    const response = await androidPublisher.purchases.products.consume({
+        packageName: PACKAGE_NAME,
+        productId,
+        token: purchaseToken
+    });
 
     return response.data;
 }
@@ -60,13 +59,28 @@ async function consumeProduct(productId, purchaseToken) {
 // ======================================
 
 async function acknowledgeProduct(productId, purchaseToken) {
+    const response = await androidPublisher.purchases.products.acknowledge({
+        packageName: PACKAGE_NAME,
+        productId,
+        token: purchaseToken
+    });
 
-    const response =
-        await androidPublisher.purchases.products.acknowledge({
-            packageName: PACKAGE_NAME,
-            productId,
-            token: purchaseToken
-        });
+    return response.data;
+}
+
+// ======================================
+// CONSULTAR SUSCRIPCIÓN (SUBSCRIPTIONSV2)
+// ======================================
+
+async function getSubscriptionPurchase(purchaseToken) {
+    console.log("🔥 VERIFICANDO SUSCRIPCIÓN:");
+    console.log("PACKAGE:", PACKAGE_NAME);
+    console.log("TOKEN RECIBIDO:", !!purchaseToken);
+
+    const response = await androidPublisher.purchases.subscriptionsv2.get({
+        packageName: PACKAGE_NAME,
+        token: purchaseToken
+    });
 
     return response.data;
 }
@@ -74,5 +88,6 @@ async function acknowledgeProduct(productId, purchaseToken) {
 module.exports = {
     getProductPurchase,
     consumeProduct,
-    acknowledgeProduct
+    acknowledgeProduct,
+    getSubscriptionPurchase
 };

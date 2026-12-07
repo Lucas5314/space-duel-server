@@ -8,26 +8,26 @@
 </head>
 <body>
 
-    <!-- APLICACIÃ“N PRINCIPAL -->
+    <!-- APLICACIÓN PRINCIPAL -->
     <div id="app" style="display: flex;">
 
         <!-- HEADER SUPERIOR -->
         <header id="topHeader">
             <img src="assets/intro/ruby.png" alt="Logo" id="headerLogo">
-            <div id="status">ðŸ”´ Desconectado</div>
-            <button id="reportBtn" title="Reportar usuario">âš ï¸</button>
+            <div id="status">🔴 Desconectado</div>
+            <button id="reportBtn" title="Reportar usuario">⚠️</button>
         </header>
 
-        <!-- ÃREA DE CÃMARAS (50% ARRIBA / 50% ABAJO) -->
+        <!-- ÁREA DE CÁMARAS (50% ARRIBA / 50% ABAJO) -->
         <main id="videoContainer">
 
-            <!-- CÃMARA DEL OTRO (ARRIBA) -->
+            <!-- CÁMARA DEL OTRO (ARRIBA) -->
             <div class="cameraBox" id="remoteBox">
                 <video id="remoteVideo" autoplay playsinline></video>
                 <div id="searchingOverlay">Buscando a alguien...</div>
             </div>
 
-            <!-- TU CÃMARA (ABAJO) -->
+            <!-- TU CÁMARA (ABAJO) -->
             <div class="cameraBox" id="localBox">
                 <video id="localVideo" autoplay muted playsinline></video>
             </div>
@@ -36,7 +36,7 @@
 
         <!-- BARRA INFERIOR: SKIP + CAJA DE TEXTO -->
         <footer id="bottomBar">
-            <button id="skipBtn" type="button">â­ï¸ Skip</button>
+            <button id="skipBtn" type="button">⏭️ Skip</button>
             <form id="chatForm">
                 <input
                     type="text"
@@ -44,7 +44,7 @@
                     placeholder="Escribe un mensaje..."
                     autocomplete="off"
                 >
-                <button type="submit" id="sendBtn">âž¤</button>
+                <button type="submit" id="sendBtn">➤</button>
             </form>
         </footer>
 
@@ -52,12 +52,16 @@
 
     <!-- SCRIPTS -->
     <script src="https://space-duel-server-1.onrender.com/socket.io/socket.io.js"></script>
+    <script src="js/ads.js"></script>
     <script src="js/videollamada.js"></script>
 
     <script>
         const skipBtn = document.getElementById("skipBtn");
 
         skipBtn.addEventListener("click", () => {
+            if (typeof onVideochatSkip === "function") {
+                onVideochatSkip();
+            }
             if (window.videollamada) {
                 window.videollamada.skipPartner();
             }

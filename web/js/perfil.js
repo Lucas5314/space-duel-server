@@ -47,13 +47,21 @@ function loadSavedProfile() {
 
 let activeProfile = loadSavedProfile();
 const myPlayer = getCurrentPlayer();
-const isMe = isOwnMode || (myPlayer && paramUserId && String(myPlayer.id) === String(paramUserId));
-const targetUserId = isMe ? (myPlayer && String(myPlayer.id)) : (paramUserId || (activeProfile && activeProfile.id));
+const myPlayerId = myPlayer?.id ? String(myPlayer.id) : null;
+const isMe = Boolean(myPlayerId) && (isOwnMode || (paramUserId && String(paramUserId) === myPlayerId));
+const targetUserId = isMe ? myPlayerId : (paramUserId || (activeProfile && String(activeProfile.id)));
+
+if (avatarEl) {
+    avatarEl.style.objectFit = "cover";
+    avatarEl.addEventListener("error", () => {
+        avatarEl.src = DEFAULT_AVATAR;
+    });
+}
 
 function renderProfile(profile) {
     const username = profile?.username || `Jugador ${profile?.id || ""}`.trim();
     const avatar = resolveAvatarUrl(profile?.avatar_url || profile?.avatar || profile?.photo_url);
-    const bio = profile?.bio || "";
+    const bio = typeof profile?.bio === "string" ? profile.bio : "";
 
     if (avatarEl) {
         avatarEl.src = avatar;
@@ -66,14 +74,27 @@ function renderProfile(profile) {
     if (isMe) {
         if (headerTitle) headerTitle.textContent = "Mi perfil";
         if (changePhotoLabel) changePhotoLabel.classList.remove("hidden");
+        if (avatarInput) avatarInput.disabled = false;
         if (editBioSection) editBioSection.classList.remove("hidden");
+        if (bioInput) {
+            bioInput.disabled = false;
+            bioInput.readOnly = false;
+            bioInput.value = bio;
+        }
+        if (saveProfileBtn) saveProfileBtn.disabled = false;
         if (bioTextEl) bioTextEl.classList.add("hidden");
         if (sendMessageBtn) sendMessageBtn.classList.add("hidden");
-        if (bioInput) bioInput.value = bio;
     } else {
         if (headerTitle) headerTitle.textContent = "Perfil";
         if (changePhotoLabel) changePhotoLabel.classList.add("hidden");
+        if (avatarInput) avatarInput.disabled = true;
         if (editBioSection) editBioSection.classList.add("hidden");
+        if (bioInput) {
+            bioInput.value = "";
+            bioInput.readOnly = true;
+            bioInput.disabled = true;
+        }
+        if (saveProfileBtn) saveProfileBtn.disabled = true;
         if (bioTextEl) {
             bioTextEl.classList.remove("hidden");
             bioTextEl.textContent = bio || "Sin descripción todavía.";
@@ -85,6 +106,9 @@ function renderProfile(profile) {
 async function initProfile() {
     if (!targetUserId) {
         if (nameEl) nameEl.textContent = "Usuario no encontrado";
+        if (sendMessageBtn) sendMessageBtn.classList.add("hidden");
+        if (editBioSection) editBioSection.classList.add("hidden");
+        if (changePhotoLabel) changePhotoLabel.classList.add("hidden");
         return;
     }
 
@@ -92,6 +116,8 @@ async function initProfile() {
         renderProfile(myPlayer);
     } else if (activeProfile && String(activeProfile.id) === String(targetUserId)) {
         renderProfile(activeProfile);
+    } else {
+        renderProfile({ id: targetUserId, username: `Jugador ${targetUserId}` });
     }
 
     try {
@@ -120,15 +146,16 @@ async function initProfile() {
 
 if (avatarInput) {
     avatarInput.addEventListener("change", async () => {
+        if (!isMe || !myPlayerId) return;
         const file = avatarInput.files && avatarInput.files[0];
-        if (!file || !myPlayer?.id) return;
+        if (!file) return;
 
         if (saveStatus) saveStatus.textContent = "Subiendo foto...";
         const formData = new FormData();
         formData.append("avatar", file);
 
         try {
-            const res = await fetch(`${SERVER_URL}/api/player/${encodeURIComponent(myPlayer.id)}/avatar`, {
+            const res = await fetch(`${SERVER_URL}/api/player/${encodeURIComponent(myPlayerId)}/avatar`, {
                 method: "POST",
                 body: formData
             });
@@ -148,14 +175,17 @@ if (avatarInput) {
 
 if (saveProfileBtn) {
     saveProfileBtn.addEventListener("click", async () => {
-        if (!myPlayer?.id || !bioInput) return;
+        if (!isMe || !myPlayerId || !bioInput) return;
         if (saveStatus) saveStatus.textContent = "Guardando...";
 
         try {
-            const res = await fetch(`${SERVER_URL}/api/player/${encodeURIComponent(myPlayer.id)}/profile`, {
+            const res = await fetch(`${SERVER_URL}/api/player/${encodeURIComponent(myPlayerId)}/profile`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ bio: bioInput.value })
+                body: JSON.stringify({
+                    actorId: Number(myPlayerId),
+                    bio: bioInput.value
+                })
             });
             const data = await res.json();
             if (data.success && data.player) {
@@ -179,7 +209,7 @@ if (backBtn) {
 
 if (sendMessageBtn) {
     sendMessageBtn.addEventListener("click", () => {
-        if (!targetUserId) return;
+        if (!targetUserId || isMe) return;
 
         const payload = activeProfile || {
             id: String(targetUserId),

@@ -7,6 +7,8 @@ const multer = require("multer");
 const { Server } = require("socket.io");
 const cors = require("cors");
 const googlePlay = require("./economy/googlePlay");
+const { getSubscriptionConfig } = require("./economy/googlePurchases");
+const { registerSubscriptionPurchase } = require("./economy/googleTransactions");
 const { OAuth2Client } = require("google-auth-library");
 
 const { createMatchmaking } = require("./matchmaking");
@@ -17,7 +19,7 @@ const googleClient = new OAuth2Client();
 const GOOGLE_WEB_CLIENT_ID =
     "73289370828-9sq2pqa6vnk8ukki4bepa154hoke12eb.apps.googleusercontent.com";
 
-const NO_ADS_SUBSCRIPTION_SKU = process.env.NO_ADS_SUB_SKU || "no_ads_monthly_5";
+const NO_ADS_SUBSCRIPTION_SKU = process.env.NO_ADS_SUB_SKU || "premium";
 const PORT = process.env.PORT || 3000;
 
 const app = express();
@@ -176,7 +178,7 @@ app.post("/api/auth/google", async (req, res) => {
 });
 
 // ======================================
-// ESTADO DE SUSCRIPCIÓN SIN ANUNCIOS ($5/MES)
+// ESTADO DE SUSCRIPCIÓN PREMIUM SIN ANUNCIOS
 // ======================================
 
 app.get("/api/player/:id/subscription", async (req, res) => {
@@ -214,6 +216,23 @@ app.get("/api/player/:id/subscription", async (req, res) => {
     }
 });
 
+function extraerExpiracionSub(subData, fallbackDays = 30) {
+    const firstItem = Array.isArray(subData?.lineItems) ? subData.lineItems[0] : null;
+    const rawExpiry = firstItem?.expiryTime || subData?.expiryTime || subData?.expiryTimeMillis;
+
+    if (rawExpiry) {
+        const parsedMs = typeof rawExpiry === "number" || /^\d+$/.test(String(rawExpiry))
+            ? Number(rawExpiry)
+            : Date.parse(String(rawExpiry));
+
+        if (Number.isFinite(parsedMs) && parsedMs > 0) {
+            return new Date(parsedMs);
+        }
+    }
+
+    return new Date(Date.now() + fallbackDays * 24 * 60 * 60 * 1000);
+}
+
 app.post("/api/purchases/subscription", async (req, res) => {
     const { playerId, productId, purchaseToken } = req.body;
     const numericPlayerId = Number(playerId);
@@ -226,50 +245,42 @@ app.post("/api/purchases/subscription", async (req, res) => {
         ? productId.trim()
         : NO_ADS_SUBSCRIPTION_SKU;
 
-    if (typeof purchaseToken !== "string" || purchaseToken.length === 0) {
+    const subConfig = getSubscriptionConfig(sku);
+    if (!subConfig) {
+        return res.status(400).json({ success: false, error: "INVALID_SUBSCRIPTION_SKU" });
+    }
+
+    if (typeof purchaseToken !== "string" || purchaseToken.trim().length === 0) {
         return res.status(400).json({ success: false, error: "INVALID_PURCHASE_TOKEN" });
     }
 
-    try {
-        let expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const cleanToken = purchaseToken.trim();
 
+    try {
+        let subData = null;
         if (typeof googlePlay.getSubscriptionPurchase === "function") {
-            const subData = await googlePlay.getSubscriptionPurchase(sku, purchaseToken);
-            if (subData?.expiryTimeMillis) {
-                const ms = Number(subData.expiryTimeMillis);
-                if (Number.isFinite(ms) && ms > Date.now()) {
-                    expiresAt = new Date(ms);
-                } else {
-                    return res.status(409).json({
-                        success: false,
-                        error: "SUBSCRIPTION_EXPIRED"
-                    });
-                }
-            }
+            subData = await googlePlay.getSubscriptionPurchase(cleanToken);
         }
 
-        await db.query(
-            `INSERT INTO public.google_purchases
-                (player_id, product_id, purchase_token, expires_at, status)
-             VALUES ($1, $2, $3, $4, 'active')
-             ON CONFLICT (purchase_token) DO UPDATE
-             SET expires_at = EXCLUDED.expires_at, status = 'active'`,
-            [numericPlayerId, sku, purchaseToken, expiresAt.toISOString()]
-        );
+        const expiresAt = extraerExpiracionSub(subData, subConfig.grantDays || 30);
+        if (expiresAt.getTime() <= Date.now()) {
+            return res.status(409).json({
+                success: false,
+                error: "SUBSCRIPTION_EXPIRED"
+            });
+        }
 
-        const updatedPlayer = await db.query(
-            `UPDATE public.players
-             SET no_ads_until = GREATEST(COALESCE(no_ads_until, NOW()), $1::timestamptz)
-             WHERE id = $2
-             RETURNING *`,
-            [expiresAt.toISOString(), numericPlayerId]
-        );
+        const { player } = await registerSubscriptionPurchase({
+            playerId: numericPlayerId,
+            productId: sku,
+            purchaseToken: cleanToken,
+            noAdsUntil: expiresAt.toISOString()
+        });
 
-        if (updatedPlayer.rows.length === 0) {
+        if (!player) {
             return res.status(404).json({ success: false, error: "PLAYER_NOT_FOUND" });
         }
 
-        const player = updatedPlayer.rows[0];
         return res.json({
             success: true,
             noAdsActive: true,
@@ -358,6 +369,11 @@ app.post("/api/player/:id/profile", async (req, res) => {
         return res.status(400).json({ success: false, error: "INVALID_PLAYER_ID" });
     }
 
+    const actorId = Number(req.body?.actorId);
+    if (Number.isInteger(actorId) && actorId > 0 && actorId !== playerId) {
+        return res.status(403).json({ success: false, error: "FORBIDDEN_PROFILE_EDIT" });
+    }
+
     const cleanBio = typeof req.body?.bio === "string"
         ? req.body.bio.trim().slice(0, 220)
         : null;
@@ -417,12 +433,11 @@ app.get("/api/chat/global", async (req, res) => {
 // ======================================
 
 const matchmaking = createMatchmaking(io, {
-    allowSamePlayerId: false // pon true solo si pruebas dos pestañas con el mismo playerId
+    allowSamePlayerId: false
 });
 
 const roomsHandler = createRoomsHandler(io, matchmaking);
 
-// Mensajes en tránsito en memoria: se eliminan al recibir chat:ack
 const ephemeralMessages = new Map();
 
 io.on("connection", (socket) => {
