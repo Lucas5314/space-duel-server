@@ -22,6 +22,10 @@ const GOOGLE_WEB_CLIENT_ID =
 const NO_ADS_SUBSCRIPTION_SKU = process.env.NO_ADS_SUB_SKU || "premium";
 const PORT = process.env.PORT || 3000;
 
+const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+const SUPABASE_MEDIA_BUCKET = process.env.SUPABASE_MEDIA_BUCKET || "media";
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -34,18 +38,11 @@ app.use(express.json({ limit: "2mb" }));
 app.use(cors());
 
 // ======================================
-// ARCHIVOS ESTÁTICOS Y SUBIDAS
+// ARCHIVOS ESTÁTICOS Y SUPABASE STORAGE
 // ======================================
 
 const webDir = path.join(__dirname, "web");
-const uploadsDir = path.join(__dirname, "uploads");
-
-if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-}
-
 app.use(express.static(webDir));
-app.use("/uploads", express.static(uploadsDir));
 
 const appAdsPath = path.join(__dirname, "app-ads.txt");
 if (fs.existsSync(appAdsPath)) {
@@ -54,26 +51,79 @@ if (fs.existsSync(appAdsPath)) {
     });
 }
 
-const storage = multer.diskStorage({
-    destination(req, file, cb) {
-        cb(null, uploadsDir);
-    },
-    filename(req, file, cb) {
-        cb(null, Date.now() + path.extname(file.originalname));
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+        fileSize: 25 * 1024 * 1024 // 25 MB máximo
     }
 });
 
-const upload = multer({ storage });
-
-app.post("/upload", upload.single("video"), (req, res) => {
-    if (!req.file) {
-        return res.json({ success: false });
+function getSafeExtension(file, fallbackExt) {
+    const extFromName = path.extname(file?.originalname || "").toLowerCase();
+    if (/^\.[a-z0-9]{2,5}$/.test(extFromName)) {
+        return extFromName;
     }
 
-    res.json({
-        success: true,
-        url: "/uploads/" + req.file.filename
+    const mimeMap = {
+        "image/jpeg": ".jpg",
+        "image/png": ".png",
+        "image/webp": ".webp",
+        "image/gif": ".gif",
+        "video/mp4": ".mp4",
+        "video/webm": ".webm",
+        "video/quicktime": ".mov"
+    };
+
+    return mimeMap[file?.mimetype] || fallbackExt;
+}
+
+async function uploadBufferToSupabase(file, folder, fallbackExt = ".bin") {
+    if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+        throw new Error("Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY en el entorno");
+    }
+
+    const ext = getSafeExtension(file, fallbackExt);
+    const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}${ext}`;
+    const objectPath = `${folder}/${fileName}`;
+    const uploadUrl = `${SUPABASE_URL}/storage/v1/object/${encodeURIComponent(SUPABASE_MEDIA_BUCKET)}/${objectPath}`;
+
+    const response = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: {
+            Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+            apikey: SUPABASE_SERVICE_ROLE_KEY,
+            "Content-Type": file.mimetype || "application/octet-stream",
+            "x-upsert": "true"
+        },
+        body: file.buffer
     });
+
+    if (!response.ok) {
+        const errorBody = await response.text();
+        throw new Error(`Supabase Storage (${response.status}): ${errorBody}`);
+    }
+
+    return `${SUPABASE_URL}/storage/v1/object/public/${encodeURIComponent(SUPABASE_MEDIA_BUCKET)}/${objectPath}`;
+}
+
+app.post("/upload", upload.single("video"), async (req, res) => {
+    if (!req.file) {
+        return res.status(400).json({ success: false, error: "NO_FILE" });
+    }
+
+    try {
+        const url = await uploadBufferToSupabase(req.file, "videos", ".mp4");
+        return res.json({
+            success: true,
+            url
+        });
+    } catch (error) {
+        console.error("ERROR SUBIENDO ARCHIVO A SUPABASE:", error);
+        return res.status(500).json({
+            success: false,
+            error: "UPLOAD_ERROR"
+        });
+    }
 });
 
 // ======================================
@@ -337,9 +387,9 @@ app.post("/api/player/:id/avatar", upload.single("avatar"), async (req, res) => 
         return res.status(400).json({ success: false, error: "INVALID_AVATAR_UPLOAD" });
     }
 
-    const avatarUrl = "/uploads/" + req.file.filename;
-
     try {
+        const avatarUrl = await uploadBufferToSupabase(req.file, "avatars", ".jpg");
+
         const updated = await db.query(
             `UPDATE public.players
              SET avatar_url = $1
