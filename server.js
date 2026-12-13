@@ -549,6 +549,7 @@ app.get("/api/player/:id/media", async (req, res) => {
             `SELECT id, player_id, user_id, context_type, media_type, storage_path, public_url, caption, created_at
              FROM public.user_media
              WHERE player_id = $1
+               AND COALESCE(context_type, 'post') <> 'chat'
              ORDER BY created_at DESC`,
             [playerId]
         );
@@ -572,13 +573,22 @@ app.post("/api/player/:id/media", upload.single("file"), async (req, res) => {
         return res.status(400).json({ success: false, error: "UNSUPPORTED_MEDIA_TYPE" });
     }
 
-    const contextType = req.body?.contextType === "avatar" ? "avatar" : "post";
+    const rawContext = String(req.body?.contextType || "").trim().toLowerCase();
+    const contextType = rawContext === "avatar"
+        ? "avatar"
+        : rawContext === "chat"
+            ? "chat"
+            : "post";
+
     const caption = typeof req.body?.caption === "string"
         ? req.body.caption.trim().slice(0, 300)
         : null;
 
     try {
-        const folder = isVideo ? `users/${playerId}/videos` : `users/${playerId}/images`;
+        const subFolder = contextType === "chat"
+            ? (isVideo ? "chat/videos" : "chat/images")
+            : (isVideo ? "videos" : "images");
+        const folder = `users/${playerId}/${subFolder}`;
         const fallbackExt = isVideo ? ".mp4" : ".jpg";
         const publicUrl = await uploadBufferToSupabase(req.file, folder, fallbackExt);
         const storagePath = extractStoragePathFromPublicUrl(publicUrl) || `${folder}/${Date.now()}`;
@@ -751,15 +761,20 @@ io.on("connection", (socket) => {
     });
 
     socket.on("chat:send", (payload = {}) => {
-        const { id, senderId, targetUserId, text, timestamp } = payload;
+        const { id, senderId, targetUserId, text, mediaUrl, mediaType, timestamp } = payload;
         const cleanText = typeof text === "string" ? text.trim() : "";
-        if (!id || !targetUserId || !cleanText) return;
+        const cleanMediaUrl = typeof mediaUrl === "string" ? mediaUrl.trim() : "";
+        const cleanMediaType = mediaType === "video" ? "video" : (cleanMediaUrl ? "image" : "");
+
+        if (!id || !targetUserId || (!cleanText && !cleanMediaUrl)) return;
 
         const cleanPayload = {
             id: String(id),
             senderId: String(senderId || socket.data.userId || ""),
             targetUserId: String(targetUserId),
-            text: cleanText.slice(0, 500),
+            text: cleanText || (cleanMediaType === "video" ? "Video" : "Foto"),
+            mediaUrl: cleanMediaUrl || undefined,
+            mediaType: cleanMediaType || undefined,
             timestamp: timestamp || Date.now()
         };
 
