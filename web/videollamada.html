@@ -24,7 +24,10 @@
             <!-- CÁMARA DEL OTRO (ARRIBA) -->
             <div class="cameraBox" id="remoteBox">
                 <video id="remoteVideo" autoplay playsinline></video>
-                <div id="searchingOverlay">Buscando a alguien...</div>
+                <div id="searchingOverlay">
+                    <div class="vc-spinner-ring" aria-hidden="true"></div>
+                    <span id="searchingText">Buscando a alguien...</span>
+                </div>
             </div>
 
             <!-- TU CÁMARA (ABAJO) -->
@@ -50,6 +53,21 @@
 
     </div>
 
+    <!-- MODAL: CONFIRMAR INICIO DE VIDEOCHAT -->
+    <div id="vcConfirmModal" class="vc-modal-backdrop vc-hidden" role="dialog" aria-modal="true" aria-labelledby="vcConfirmTitle">
+        <div class="vc-modal-card">
+            <h3 id="vcConfirmTitle" class="vc-modal-title">Videochat</h3>
+            <p class="vc-modal-text">¿Estás seguro que quieres iniciar videochat?</p>
+            <div class="vc-modal-actions">
+                <button type="button" id="vcCancelBtn" class="vc-btn vc-btn-cancel">Cancelar</button>
+                <button type="button" id="vcConfirmBtn" class="vc-btn vc-btn-confirm">Iniciar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AVISO: PRESIONA DOS VECES PARA SALIR -->
+    <div id="vcExitToast" class="vc-exit-toast" aria-live="polite">Presiona dos veces para salir</div>
+
     <!-- SCRIPTS -->
     <script src="https://space-duel-server-1.onrender.com/socket.io/socket.io.js"></script>
     <script src="js/ads.js"></script>
@@ -57,6 +75,84 @@
 
     <script>
         const skipBtn = document.getElementById("skipBtn");
+        const vcConfirmModal = document.getElementById("vcConfirmModal");
+        const vcConfirmBtn = document.getElementById("vcConfirmBtn");
+        const vcCancelBtn = document.getElementById("vcCancelBtn");
+        const vcExitToast = document.getElementById("vcExitToast");
+
+        let lastBackPress = 0;
+        let toastTimer = null;
+
+        function showExitToast() {
+            if (!vcExitToast) return;
+            vcExitToast.classList.add("show");
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                vcExitToast.classList.remove("show");
+            }, 2000);
+        }
+
+        function triggerDoubleBackExit() {
+            const now = Date.now();
+            if (now - lastBackPress < 2000) {
+                lastBackPress = 0;
+                if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+                    window.Capacitor.Plugins.App.exitApp();
+                } else {
+                    window.history.back();
+                }
+            } else {
+                lastBackPress = now;
+                showExitToast();
+            }
+        }
+
+        // Captura botón atrás del navegador/webview y Capacitor si está disponible
+        window.addEventListener("popstate", () => {
+            triggerDoubleBackExit();
+        });
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const appPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+            if (appPlugin && typeof appPlugin.addListener === "function") {
+                appPlugin.addListener("backButton", () => {
+                    triggerDoubleBackExit();
+                });
+            }
+        });
+
+        async function startVideochatSession() {
+            if (!window.videollamada) return;
+            try {
+                await window.videollamada.initCamera();
+            } catch (_) {
+                // El estado ya queda reflejado en #status
+            }
+            window.videollamada.findRandomPartner();
+        }
+
+        function askConfirmStartVideochat() {
+            if (!vcConfirmModal || !vcConfirmBtn || !vcCancelBtn) {
+                startVideochatSession();
+                return;
+            }
+            vcConfirmModal.classList.remove("vc-hidden");
+
+            const closeModal = () => {
+                vcConfirmModal.classList.add("vc-hidden");
+                vcConfirmBtn.onclick = null;
+                vcCancelBtn.onclick = null;
+            };
+
+            vcCancelBtn.onclick = () => {
+                closeModal();
+            };
+
+            vcConfirmBtn.onclick = async () => {
+                closeModal();
+                await startVideochatSession();
+            };
+        }
 
         skipBtn.addEventListener("click", () => {
             if (typeof onVideochatSkip === "function") {
@@ -67,15 +163,8 @@
             }
         });
 
-        window.addEventListener("load", async () => {
-            if (window.videollamada) {
-                try {
-                    await window.videollamada.initCamera();
-                } catch (_) {
-                    // El estado ya queda reflejado en #status
-                }
-                window.videollamada.findRandomPartner();
-            }
+        window.addEventListener("load", () => {
+            askConfirmStartVideochat();
         });
     </script>
 

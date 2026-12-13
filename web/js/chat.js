@@ -17,6 +17,10 @@ const backToUsersBtn = document.getElementById("backToUsersBtn");
 const peerAvatarEl = document.getElementById("peerAvatar");
 const chatTitleEl = document.getElementById("chatTitle");
 const chatStatusEl = document.getElementById("chatStatus");
+const chatMoreBtn = document.getElementById("chatMoreBtn");
+const chatMoreMenu = document.getElementById("chatMoreMenu");
+const chatMediaInput = document.getElementById("chatMediaInput");
+const attachMediaBtn = document.getElementById("attachMediaBtn");
 
 const input = document.getElementById("messageInput");
 const button = document.getElementById("sendBtn");
@@ -28,6 +32,16 @@ function resolveAvatarUrl(user) {
     const raw = user.avatar_url || user.photo_url || user.avatar || user.photo || "";
     const trimmed = typeof raw === "string" ? raw.trim() : "";
     if (!trimmed) return DEFAULT_AVATAR;
+    if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("data:")) {
+        return trimmed;
+    }
+    return `${SERVER_URL}${trimmed.startsWith("/") ? "" : "/"}${trimmed}`;
+}
+
+function resolveMediaUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== "string") return "";
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return "";
     if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("data:")) {
         return trimmed;
     }
@@ -106,13 +120,44 @@ function getChattedUserIds() {
     return ids;
 }
 
-function renderMessage({ text, sender }) {
+function renderMessage({ text = "", sender = "other", mediaUrl = "", mediaType = "" }) {
     if (!messages) return;
     const div = document.createElement("div");
     div.className = sender === "me" ? "message me" : "message other";
-    div.textContent = text;
+
+    const cleanMediaUrl = resolveMediaUrl(mediaUrl);
+    if (cleanMediaUrl) {
+        if (mediaType === "video") {
+            const vid = document.createElement("video");
+            vid.src = cleanMediaUrl;
+            vid.controls = true;
+            vid.playsInline = true;
+            vid.preload = "metadata";
+            vid.style.cssText = "display:block;max-width:220px;max-height:220px;border-radius:8px;margin-bottom:4px;";
+            div.appendChild(vid);
+        } else {
+            const img = document.createElement("img");
+            img.src = cleanMediaUrl;
+            img.alt = text || "Imagen";
+            img.style.cssText = "display:block;max-width:220px;max-height:220px;object-fit:cover;border-radius:8px;margin-bottom:4px;";
+            div.appendChild(img);
+        }
+    }
+
+    if (text) {
+        const span = document.createElement("span");
+        span.textContent = text;
+        div.appendChild(span);
+    }
+
     messages.appendChild(div);
     messages.scrollTop = messages.scrollHeight;
+}
+
+function closeChatMenu() {
+    if (chatMoreMenu) {
+        chatMoreMenu.style.display = "none";
+    }
 }
 
 function openChatWithUser(user) {
@@ -122,6 +167,7 @@ function openChatWithUser(user) {
         avatar: resolveAvatarUrl(user)
     };
 
+    closeChatMenu();
     if (chatTitleEl) chatTitleEl.textContent = selectedUser.username;
     if (peerAvatarEl) {
         peerAvatarEl.onerror = () => {
@@ -135,7 +181,12 @@ function openChatWithUser(user) {
     if (messages) {
         messages.innerHTML = "";
         loadPairCache(selectedUser.id).forEach((item) => {
-            renderMessage({ text: item.text, sender: item.sender });
+            renderMessage({
+                text: item.text || "",
+                sender: item.sender,
+                mediaUrl: item.mediaUrl || "",
+                mediaType: item.mediaType || ""
+            });
         });
     }
 
@@ -146,6 +197,7 @@ function openChatWithUser(user) {
 
 function showUserList() {
     selectedUser = null;
+    closeChatMenu();
     if (chatRoomView) chatRoomView.classList.remove("active");
     if (userListView) userListView.classList.add("active");
     loadUsers();
@@ -246,32 +298,145 @@ function createMessageId() {
     return `msg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
-function sendMessage() {
-    if (!input || !selectedUser || !myUserId) return;
-    const text = input.value.trim();
-    if (text === "") return;
+function dispatchChatPayload({ text = "", mediaUrl = "", mediaType = "" }) {
+    if (!selectedUser || !myUserId) return;
+    const cleanText = typeof text === "string" ? text.trim() : "";
+    const cleanUrl = typeof mediaUrl === "string" ? mediaUrl.trim() : "";
+    if (!cleanText && !cleanUrl) return;
 
     const payload = {
         id: createMessageId(),
         senderId: myUserId,
         targetUserId: selectedUser.id,
-        text,
+        text: cleanText || (cleanUrl ? (mediaType === "video" ? "Video" : "Foto") : ""),
+        mediaUrl: cleanUrl || undefined,
+        mediaType: cleanUrl ? (mediaType || "image") : undefined,
         timestamp: Date.now()
     };
 
-    renderMessage({ text: payload.text, sender: "me" });
+    renderMessage({
+        text: payload.text,
+        sender: "me",
+        mediaUrl: payload.mediaUrl || "",
+        mediaType: payload.mediaType || ""
+    });
+
     saveToPairCache(selectedUser.id, { ...payload, sender: "me" });
 
     if (socket && socket.connected) {
         socket.emit("chat:send", payload);
     }
 
-    input.value = "";
-    input.focus();
-
     if (typeof onChatMessageSent === "function") {
         onChatMessageSent();
     }
+}
+
+function sendMessage() {
+    if (!input || !selectedUser || !myUserId) return;
+    const text = input.value.trim();
+    if (text === "") return;
+
+    dispatchChatPayload({ text });
+    input.value = "";
+    input.focus();
+}
+
+if (chatMediaInput) {
+    chatMediaInput.addEventListener("change", async () => {
+        const file = chatMediaInput.files && chatMediaInput.files[0];
+        if (!file || !selectedUser || !myUserId) return;
+
+        const isVideo = (file.type || "").startsWith("video/");
+        const isImage = (file.type || "").startsWith("image/");
+        if (!isVideo && !isImage) {
+            alert("Solo puedes enviar fotos o videos.");
+            chatMediaInput.value = "";
+            return;
+        }
+
+        const captionText = input ? input.value.trim() : "";
+        if (attachMediaBtn) attachMediaBtn.style.opacity = "0.5";
+        if (chatStatusEl) chatStatusEl.textContent = isVideo ? "Subiendo video..." : "Subiendo foto...";
+
+        try {
+            const formData = new FormData();
+            formData.append("file", file);
+            formData.append("contextType", "chat");
+            if (captionText) formData.append("caption", captionText);
+
+            const res = await fetch(`${SERVER_URL}/api/player/${encodeURIComponent(myUserId)}/media`, {
+                method: "POST",
+                body: formData
+            });
+            const data = await res.json();
+
+            if (res.ok && data.success && data.publicUrl) {
+                dispatchChatPayload({
+                    text: captionText,
+                    mediaUrl: data.publicUrl,
+                    mediaType: isVideo ? "video" : "image"
+                });
+                if (input && captionText) input.value = "";
+            } else {
+                alert("No se pudo enviar el archivo.");
+            }
+        } catch (_) {
+            alert("Error de conexión al subir el archivo.");
+        } finally {
+            chatMediaInput.value = "";
+            if (attachMediaBtn) attachMediaBtn.style.opacity = "1";
+            if (chatStatusEl && socket?.connected) chatStatusEl.textContent = "En línea";
+        }
+    });
+}
+
+if (chatMoreBtn && chatMoreMenu) {
+    chatMoreBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = chatMoreMenu.style.display === "block";
+        chatMoreMenu.style.display = isOpen ? "none" : "block";
+    });
+
+    document.addEventListener("click", (e) => {
+        if (!chatMoreMenu.contains(e.target) && e.target !== chatMoreBtn) {
+            closeChatMenu();
+        }
+    });
+
+    chatMoreMenu.querySelectorAll("[data-chat-report]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const actionType = btn.getAttribute("data-chat-report") || "Reportar";
+            closeChatMenu();
+            if (!selectedUser) return;
+
+            const reason = prompt(`Motivo para ${actionType.toLowerCase()} a ${selectedUser.username} (opcional):`);
+            if (reason === null) return;
+
+            const payload = {
+                reporterId: myUserId,
+                reportedUserId: selectedUser.id,
+                reportedUsername: selectedUser.username,
+                actionType,
+                source: "chat",
+                reason: reason.trim() || null
+            };
+
+            try {
+                if (socket && socket.connected) {
+                    socket.emit("user:report", payload);
+                }
+                await fetch(`${SERVER_URL}/api/report`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                alert(`${actionType} enviado. Revisaremos esta conversación.`);
+            } catch (_) {
+                alert("No se pudo enviar el reporte en este momento.");
+            }
+        });
+    });
 }
 
 if (socket) {
@@ -285,14 +450,19 @@ if (socket) {
     });
 
     socket.on("chat:message", (payload) => {
-        if (!payload || !payload.id || !payload.senderId || typeof payload.text !== "string") return;
+        if (!payload || !payload.id || !payload.senderId) return;
+        const hasText = typeof payload.text === "string" && payload.text.trim().length > 0;
+        const hasMedia = typeof payload.mediaUrl === "string" && payload.mediaUrl.trim().length > 0;
+        if (!hasText && !hasMedia) return;
 
         const senderId = String(payload.senderId);
         const msgRecord = {
             id: String(payload.id),
             senderId,
             targetUserId: myUserId,
-            text: payload.text,
+            text: hasText ? payload.text : (payload.mediaType === "video" ? "Video" : "Foto"),
+            mediaUrl: hasMedia ? payload.mediaUrl : "",
+            mediaType: hasMedia ? (payload.mediaType || "image") : "",
             timestamp: payload.timestamp || Date.now(),
             sender: "other"
         };
@@ -300,7 +470,12 @@ if (socket) {
         saveToPairCache(senderId, msgRecord);
 
         if (selectedUser && selectedUser.id === senderId) {
-            renderMessage({ text: msgRecord.text, sender: "other" });
+            renderMessage({
+                text: msgRecord.text,
+                sender: "other",
+                mediaUrl: msgRecord.mediaUrl,
+                mediaType: msgRecord.mediaType
+            });
         } else if (userListView && userListView.classList.contains("active")) {
             loadUsers();
         }

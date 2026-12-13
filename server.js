@@ -106,6 +106,30 @@ async function uploadBufferToSupabase(file, folder, fallbackExt = ".bin") {
     return `${SUPABASE_URL}/storage/v1/object/public/${encodeURIComponent(SUPABASE_MEDIA_BUCKET)}/${objectPath}`;
 }
 
+function extractStoragePathFromPublicUrl(publicUrl) {
+    if (!publicUrl || typeof publicUrl !== "string") return null;
+    const marker = `/storage/v1/object/public/${encodeURIComponent(SUPABASE_MEDIA_BUCKET)}/`;
+    const idx = publicUrl.indexOf(marker);
+    if (idx === -1) return null;
+    return decodeURIComponent(publicUrl.slice(idx + marker.length));
+}
+
+async function deleteObjectFromSupabase(storagePath) {
+    if (!storagePath || !SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) return;
+    const deleteUrl = `${SUPABASE_URL}/storage/v1/object/${encodeURIComponent(SUPABASE_MEDIA_BUCKET)}/${storagePath}`;
+    try {
+        await fetch(deleteUrl, {
+            method: "DELETE",
+            headers: {
+                Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+                apikey: SUPABASE_SERVICE_ROLE_KEY
+            }
+        });
+    } catch (err) {
+        console.warn("No se pudo borrar archivo en Storage:", storagePath, err.message);
+    }
+}
+
 app.post("/upload", upload.single("video"), async (req, res) => {
     if (!req.file) {
         return res.status(400).json({ success: false, error: "NO_FILE" });
@@ -479,6 +503,222 @@ app.get("/api/chat/global", async (req, res) => {
 });
 
 // ======================================
+// REPORTES Y DENUNCIAS (MODERATION)
+// ======================================
+
+async function saveUserReport(data = {}) {
+    const reporterId = data.reporterId ? String(data.reporterId).slice(0, 100) : null;
+    const reportedUserId = data.reportedUserId ? String(data.reportedUserId).slice(0, 100) : null;
+    const reportedUsername = data.reportedUsername ? String(data.reportedUsername).trim().slice(0, 80) : null;
+    const actionType = data.actionType ? String(data.actionType).trim().slice(0, 40) : "Reportar";
+    const source = data.source ? String(data.source).trim().slice(0, 40) : "app";
+    const reason = data.reason ? String(data.reason).trim().slice(0, 500) : null;
+
+    const result = await db.query(
+        `INSERT INTO public.user_reports
+         (reporter_id, reported_user_id, reported_username, action_type, source, reason)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         RETURNING *`,
+        [reporterId, reportedUserId, reportedUsername, actionType, source, reason]
+    );
+    return result.rows[0];
+}
+
+app.post("/api/report", async (req, res) => {
+    try {
+        const saved = await saveUserReport(req.body || {});
+        return res.json({ success: true, report: saved });
+    } catch (error) {
+        console.error("ERROR GUARDANDO REPORTE:", error);
+        return res.status(500).json({ success: false, error: "REPORT_SAVE_ERROR" });
+    }
+});
+
+// ======================================
+// MULTIMEDIA DE PERFIL Y POSTS (FOTOS Y VIDEOS)
+// ======================================
+
+app.get("/api/player/:id/media", async (req, res) => {
+    const playerId = Number(req.params.id);
+    if (!Number.isInteger(playerId)) {
+        return res.status(400).json({ success: false, error: "INVALID_PLAYER_ID" });
+    }
+
+    try {
+        const result = await db.query(
+            `SELECT id, player_id, user_id, context_type, media_type, storage_path, public_url, caption, created_at
+             FROM public.user_media
+             WHERE player_id = $1
+             ORDER BY created_at DESC`,
+            [playerId]
+        );
+        return res.json({ success: true, media: result.rows });
+    } catch (error) {
+        console.error("ERROR LISTANDO MEDIA:", error);
+        return res.status(500).json({ success: false, error: "MEDIA_LIST_ERROR" });
+    }
+});
+
+app.post("/api/player/:id/media", upload.single("file"), async (req, res) => {
+    const playerId = Number(req.params.id);
+    if (!Number.isInteger(playerId) || !req.file) {
+        return res.status(400).json({ success: false, error: "INVALID_MEDIA_UPLOAD" });
+    }
+
+    const mime = req.file.mimetype || "";
+    const isVideo = mime.startsWith("video/");
+    const isImage = mime.startsWith("image/");
+    if (!isVideo && !isImage) {
+        return res.status(400).json({ success: false, error: "UNSUPPORTED_MEDIA_TYPE" });
+    }
+
+    const contextType = req.body?.contextType === "avatar" ? "avatar" : "post";
+    const caption = typeof req.body?.caption === "string"
+        ? req.body.caption.trim().slice(0, 300)
+        : null;
+
+    try {
+        const folder = isVideo ? `users/${playerId}/videos` : `users/${playerId}/images`;
+        const fallbackExt = isVideo ? ".mp4" : ".jpg";
+        const publicUrl = await uploadBufferToSupabase(req.file, folder, fallbackExt);
+        const storagePath = extractStoragePathFromPublicUrl(publicUrl) || `${folder}/${Date.now()}`;
+
+        const inserted = await db.query(
+            `INSERT INTO public.user_media
+             (player_id, user_id, context_type, media_type, storage_path, public_url, caption)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
+             RETURNING *`,
+            [
+                playerId,
+                String(playerId),
+                contextType,
+                isVideo ? "video" : "image",
+                storagePath,
+                publicUrl,
+                caption
+            ]
+        );
+
+        if (contextType === "avatar" && isImage) {
+            await db.query(
+                `UPDATE public.players SET avatar_url = $1 WHERE id = $2`,
+                [publicUrl, playerId]
+            );
+        }
+
+        return res.json({
+            success: true,
+            item: inserted.rows[0],
+            publicUrl
+        });
+    } catch (error) {
+        console.error("ERROR SUBIENDO MEDIA:", error);
+        return res.status(500).json({ success: false, error: "MEDIA_UPLOAD_ERROR" });
+    }
+});
+
+app.delete("/api/media/:mediaId", async (req, res) => {
+    const mediaId = Number(req.params.mediaId);
+    const actorId = Number(req.body?.playerId || req.query?.playerId);
+    if (!Number.isInteger(mediaId)) {
+        return res.status(400).json({ success: false, error: "INVALID_MEDIA_ID" });
+    }
+
+    try {
+        const found = await db.query(
+            `SELECT * FROM public.user_media WHERE id = $1 LIMIT 1`,
+            [mediaId]
+        );
+        if (found.rows.length === 0) {
+            return res.status(404).json({ success: false, error: "MEDIA_NOT_FOUND" });
+        }
+
+        const media = found.rows[0];
+        if (Number.isInteger(actorId) && actorId > 0 && Number(media.player_id) !== actorId) {
+            return res.status(403).json({ success: false, error: "FORBIDDEN_MEDIA_DELETE" });
+        }
+
+        await deleteObjectFromSupabase(media.storage_path);
+        await db.query(`DELETE FROM public.user_media WHERE id = $1`, [mediaId]);
+
+        return res.json({ success: true });
+    } catch (error) {
+        console.error("ERROR ELIMINANDO MEDIA:", error);
+        return res.status(500).json({ success: false, error: "MEDIA_DELETE_ERROR" });
+    }
+});
+
+// ======================================
+// ELIMINACIÓN DE CUENTA Y DATOS ASOCIADOS
+// ======================================
+
+async function deletePlayerAccount(playerId) {
+    const playerRes = await db.query(
+        `SELECT id, avatar_url FROM public.players WHERE id = $1 LIMIT 1`,
+        [playerId]
+    );
+    if (playerRes.rows.length === 0) {
+        return false;
+    }
+
+    const player = playerRes.rows[0];
+    const avatarPath = extractStoragePathFromPublicUrl(player.avatar_url);
+    if (avatarPath) {
+        await deleteObjectFromSupabase(avatarPath);
+    }
+
+    const mediaRes = await db.query(
+        `SELECT storage_path FROM public.user_media WHERE player_id = $1`,
+        [playerId]
+    );
+    for (const row of mediaRes.rows) {
+        if (row.storage_path) {
+            await deleteObjectFromSupabase(row.storage_path);
+        }
+    }
+
+    await db.query(`DELETE FROM public.user_media WHERE player_id = $1`, [playerId]);
+    await db.query(`DELETE FROM public.players WHERE id = $1`, [playerId]);
+    return true;
+}
+
+app.delete("/api/player/:id", async (req, res) => {
+    const playerId = Number(req.params.id);
+    if (!Number.isInteger(playerId)) {
+        return res.status(400).json({ success: false, error: "INVALID_PLAYER_ID" });
+    }
+
+    try {
+        const deleted = await deletePlayerAccount(playerId);
+        if (!deleted) {
+            return res.status(404).json({ success: false, error: "PLAYER_NOT_FOUND" });
+        }
+        return res.json({ success: true });
+    } catch (error) {
+        console.error("ERROR ELIMINANDO CUENTA:", error);
+        return res.status(500).json({ success: false, error: "ACCOUNT_DELETE_ERROR" });
+    }
+});
+
+app.post("/api/account/delete", async (req, res) => {
+    const playerId = Number(req.body?.playerId);
+    if (!Number.isInteger(playerId)) {
+        return res.status(400).json({ success: false, error: "INVALID_PLAYER_ID" });
+    }
+
+    try {
+        const deleted = await deletePlayerAccount(playerId);
+        if (!deleted) {
+            return res.status(404).json({ success: false, error: "PLAYER_NOT_FOUND" });
+        }
+        return res.json({ success: true });
+    } catch (error) {
+        console.error("ERROR ELIMINANDO CUENTA:", error);
+        return res.status(500).json({ success: false, error: "ACCOUNT_DELETE_ERROR" });
+    }
+});
+
+// ======================================
 // SOCKET.IO - MATCHMAKING, SALAS, CHAT DIRECTO Y GLOBAL
 // ======================================
 
@@ -532,6 +772,14 @@ io.on("connection", (socket) => {
     socket.on("chat:ack", ({ messageId } = {}) => {
         if (!messageId) return;
         ephemeralMessages.delete(String(messageId));
+    });
+
+    socket.on("user:report", async (payload = {}) => {
+        try {
+            await saveUserReport(payload);
+        } catch (err) {
+            console.error("ERROR SOCKET REPORT:", err.message);
+        }
     });
 
     socket.on("global-message", async (data) => {

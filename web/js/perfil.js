@@ -9,13 +9,20 @@ const headerTitle = document.getElementById("headerTitle");
 const avatarEl = document.getElementById("profileAvatar");
 const changePhotoLabel = document.getElementById("changePhotoLabel");
 const avatarInput = document.getElementById("avatarInput");
+const addPostLabel = document.getElementById("addPostLabel");
+const postMediaInput = document.getElementById("postMediaInput");
 const nameEl = document.getElementById("profileName");
 const bioTextEl = document.getElementById("profileBioText");
 const editBioSection = document.getElementById("editBioSection");
 const bioInput = document.getElementById("bioInput");
 const saveProfileBtn = document.getElementById("saveProfileBtn");
 const saveStatus = document.getElementById("saveStatus");
+const deleteAccountBtn = document.getElementById("deleteAccountBtn");
 const sendMessageBtn = document.getElementById("sendMessageBtn");
+const profileMenuWrap = document.getElementById("profileMenuWrap");
+const profileMoreBtn = document.getElementById("profileMoreBtn");
+const profileMoreMenu = document.getElementById("profileMoreMenu");
+const mediaGrid = document.getElementById("mediaGrid");
 
 const params = new URLSearchParams(location.search);
 const isOwnMode = params.get("me") === "1";
@@ -30,7 +37,7 @@ function getCurrentPlayer() {
     }
 }
 
-function resolveAvatarUrl(rawUrl) {
+function resolveMediaUrl(rawUrl) {
     if (!rawUrl) return DEFAULT_AVATAR;
     if (rawUrl.startsWith("http") || rawUrl.startsWith("data:")) return rawUrl;
     return `${SERVER_URL}${rawUrl}`;
@@ -60,10 +67,11 @@ if (avatarEl) {
 
 function renderProfile(profile) {
     const username = profile?.username || `Jugador ${profile?.id || ""}`.trim();
-    const avatar = resolveAvatarUrl(profile?.avatar_url || profile?.avatar || profile?.photo_url);
+    const avatar = resolveMediaUrl(profile?.avatar_url || profile?.avatar || profile?.photo_url);
     const bio = typeof profile?.bio === "string" ? profile.bio : "";
 
     if (avatarEl) {
+        avatarEl.style.display = "block";
         avatarEl.src = avatar;
         avatarEl.alt = username;
     }
@@ -75,6 +83,8 @@ function renderProfile(profile) {
         if (headerTitle) headerTitle.textContent = "Mi perfil";
         if (changePhotoLabel) changePhotoLabel.classList.remove("hidden");
         if (avatarInput) avatarInput.disabled = false;
+        if (addPostLabel) addPostLabel.classList.remove("hidden");
+        if (postMediaInput) postMediaInput.disabled = false;
         if (editBioSection) editBioSection.classList.remove("hidden");
         if (bioInput) {
             bioInput.disabled = false;
@@ -84,10 +94,13 @@ function renderProfile(profile) {
         if (saveProfileBtn) saveProfileBtn.disabled = false;
         if (bioTextEl) bioTextEl.classList.add("hidden");
         if (sendMessageBtn) sendMessageBtn.classList.add("hidden");
+        if (profileMenuWrap) profileMenuWrap.classList.add("hidden");
     } else {
         if (headerTitle) headerTitle.textContent = "Perfil";
         if (changePhotoLabel) changePhotoLabel.classList.add("hidden");
         if (avatarInput) avatarInput.disabled = true;
+        if (addPostLabel) addPostLabel.classList.add("hidden");
+        if (postMediaInput) postMediaInput.disabled = true;
         if (editBioSection) editBioSection.classList.add("hidden");
         if (bioInput) {
             bioInput.value = "";
@@ -100,7 +113,89 @@ function renderProfile(profile) {
             bioTextEl.textContent = bio || "Sin descripción todavía.";
         }
         if (sendMessageBtn) sendMessageBtn.classList.remove("hidden");
+        if (profileMenuWrap) profileMenuWrap.classList.remove("hidden");
     }
+}
+
+function renderMediaGrid(items = []) {
+    if (!mediaGrid) return;
+    mediaGrid.innerHTML = "";
+
+    const posts = Array.isArray(items)
+        ? items.filter((item) => item.context_type !== "avatar")
+        : [];
+
+    const totalTiles = Math.max(4, posts.length);
+
+    for (let i = 0; i < totalTiles; i++) {
+        const tile = document.createElement("div");
+        tile.className = "media-tile";
+
+        const item = posts[i];
+        if (item && item.public_url) {
+            const url = resolveMediaUrl(item.public_url);
+            if (item.media_type === "video") {
+                const vid = document.createElement("video");
+                vid.src = url;
+                vid.className = "media-thumb";
+                vid.controls = true;
+                vid.playsInline = true;
+                vid.preload = "metadata";
+                tile.appendChild(vid);
+            } else {
+                const img = document.createElement("img");
+                img.src = url;
+                img.alt = item.caption || "Publicación";
+                img.className = "media-thumb";
+                img.onerror = function () {
+                    this.onerror = null;
+                    this.style.display = "none";
+                };
+                tile.appendChild(img);
+            }
+
+            if (isMe && myPlayerId) {
+                const delBtn = document.createElement("button");
+                delBtn.type = "button";
+                delBtn.className = "media-delete-btn";
+                delBtn.setAttribute("aria-label", "Eliminar publicación");
+                delBtn.textContent = "✕";
+                delBtn.addEventListener("click", async (e) => {
+                    e.stopPropagation();
+                    if (!confirm("¿Eliminar esta publicación?")) return;
+                    try {
+                        const res = await fetch(`${SERVER_URL}/api/media/${encodeURIComponent(item.id)}`, {
+                            method: "DELETE",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ playerId: Number(myPlayerId) })
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.success) {
+                            await loadUserMedia();
+                        } else if (saveStatus) {
+                            saveStatus.textContent = "No se pudo eliminar";
+                        }
+                    } catch (_) {
+                        if (saveStatus) saveStatus.textContent = "Error de conexión";
+                    }
+                });
+                tile.appendChild(delBtn);
+            }
+        }
+
+        mediaGrid.appendChild(tile);
+    }
+}
+
+async function loadUserMedia() {
+    if (!targetUserId) return;
+    try {
+        const res = await fetch(`${SERVER_URL}/api/player/${encodeURIComponent(targetUserId)}/media`);
+        const data = await res.json();
+        if (res.ok && data.success) {
+            renderMediaGrid(data.media || []);
+        }
+    } catch (_) {}
 }
 
 async function initProfile() {
@@ -109,6 +204,8 @@ async function initProfile() {
         if (sendMessageBtn) sendMessageBtn.classList.add("hidden");
         if (editBioSection) editBioSection.classList.add("hidden");
         if (changePhotoLabel) changePhotoLabel.classList.add("hidden");
+        if (addPostLabel) addPostLabel.classList.add("hidden");
+        if (profileMenuWrap) profileMenuWrap.classList.add("hidden");
         return;
     }
 
@@ -119,6 +216,8 @@ async function initProfile() {
     } else {
         renderProfile({ id: targetUserId, username: `Jugador ${targetUserId}` });
     }
+
+    loadUserMedia();
 
     try {
         const res = await fetch(`${SERVER_URL}/api/chat/users`);
@@ -173,6 +272,37 @@ if (avatarInput) {
     });
 }
 
+if (postMediaInput) {
+    postMediaInput.addEventListener("change", async () => {
+        if (!isMe || !myPlayerId) return;
+        const file = postMediaInput.files && postMediaInput.files[0];
+        if (!file) return;
+
+        if (saveStatus) saveStatus.textContent = "Publicando...";
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("contextType", "post");
+
+        try {
+            const res = await fetch(`${SERVER_URL}/api/player/${encodeURIComponent(myPlayerId)}/media`, {
+                method: "POST",
+                body: formData
+            });
+            const data = await res.json();
+            postMediaInput.value = "";
+            if (res.ok && data.success) {
+                await loadUserMedia();
+                if (saveStatus) saveStatus.textContent = "Publicado";
+            } else if (saveStatus) {
+                saveStatus.textContent = "No se pudo publicar";
+            }
+        } catch (_) {
+            postMediaInput.value = "";
+            if (saveStatus) saveStatus.textContent = "Error de conexión";
+        }
+    });
+}
+
 if (saveProfileBtn) {
     saveProfileBtn.addEventListener("click", async () => {
         if (!isMe || !myPlayerId || !bioInput) return;
@@ -198,6 +328,76 @@ if (saveProfileBtn) {
         } catch (_) {
             if (saveStatus) saveStatus.textContent = "Error de conexión";
         }
+    });
+}
+
+if (deleteAccountBtn) {
+    deleteAccountBtn.addEventListener("click", async () => {
+        if (!isMe || !myPlayerId) return;
+        const confirmed = confirm("¿Seguro que quieres eliminar tu cuenta y todas tus fotos y videos de forma permanente?");
+        if (!confirmed) return;
+
+        if (saveStatus) saveStatus.textContent = "Eliminando cuenta...";
+        try {
+            const res = await fetch(`${SERVER_URL}/api/account/delete`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ playerId: Number(myPlayerId) })
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                localStorage.removeItem("player");
+                sessionStorage.removeItem("lb_selected_profile");
+                alert("Tu cuenta ha sido eliminada.");
+                location.href = "index.html";
+            } else if (saveStatus) {
+                saveStatus.textContent = "No se pudo eliminar la cuenta";
+            }
+        } catch (_) {
+            if (saveStatus) saveStatus.textContent = "Error de conexión";
+        }
+    });
+}
+
+if (profileMoreBtn && profileMoreMenu) {
+    profileMoreBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        profileMoreMenu.classList.toggle("hidden");
+    });
+
+    document.addEventListener("click", (e) => {
+        if (!profileMenuWrap?.contains(e.target)) {
+            profileMoreMenu.classList.add("hidden");
+        }
+    });
+
+    profileMoreMenu.querySelectorAll("[data-report-action]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+            const actionType = btn.getAttribute("data-report-action") || "Reportar";
+            profileMoreMenu.classList.add("hidden");
+
+            const reportedName = activeProfile?.username || nameEl?.textContent || `Jugador ${targetUserId}`;
+            const reason = prompt(`Motivo para ${actionType.toLowerCase()} a ${reportedName} (opcional):`);
+            if (reason === null) return;
+
+            try {
+                await fetch(`${SERVER_URL}/api/report`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        reporterId: myPlayerId,
+                        reportedUserId: targetUserId ? String(targetUserId) : null,
+                        reportedUsername: reportedName,
+                        actionType,
+                        source: "perfil",
+                        reason: reason.trim() || null
+                    })
+                });
+                alert(`${actionType} enviado. Revisaremos este perfil.`);
+            } catch (_) {
+                alert("No se pudo enviar el reporte en este momento.");
+            }
+        });
     });
 }
 

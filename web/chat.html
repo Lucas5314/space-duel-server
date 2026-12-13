@@ -11,7 +11,7 @@
         <!-- VISTA 1: LISTA DE PERSONAS -->
         <section id="userListView" class="view active">
             <header id="usersHeader">
-                <span id="usersTitle">Personas</span>
+                <span id="usersTitle">Contactos</span>
                 <span id="usersStatus">Cargando...</span>
             </header>
             <div id="userList" role="list"></div>
@@ -21,16 +21,54 @@
         <section id="chatRoomView" class="view">
             <header id="chatHeader">
                 <button type="button" id="backToUsersBtn" aria-label="Volver a la lista">←</button>
-                <img id="peerAvatar" src="" alt="" class="avatar-sm">
+                <img
+                    id="peerAvatar"
+                    src=""
+                    alt=""
+                    class="avatar-sm"
+                    onerror="this.onerror=null; this.style.display='none';"
+                >
                 <div class="peer-meta">
                     <span id="chatTitle">Chat</span>
                     <span id="chatStatus">Conectando...</span>
+                </div>
+
+                <div class="chat-menu-wrap" style="position:relative;margin-left:auto;">
+                    <button
+                        type="button"
+                        id="chatMoreBtn"
+                        aria-label="Opciones del chat"
+                        style="background:transparent;border:none;color:inherit;font-size:20px;line-height:1;padding:6px 8px;cursor:pointer;"
+                    >⋮</button>
+                    <div
+                        id="chatMoreMenu"
+                        role="menu"
+                        style="display:none;position:absolute;right:0;top:calc(100% + 6px);min-width:140px;background:#1e1d1b;border:1px solid rgba(255,255,255,0.14);border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,0.45);overflow:hidden;z-index:60;"
+                    >
+                        <button
+                            type="button"
+                            data-chat-report="Reportar"
+                            style="width:100%;padding:10px 14px;background:transparent;border:none;color:#ff5252;font-size:0.92rem;font-weight:600;text-align:left;cursor:pointer;display:block;"
+                        >Reportar</button>
+                        <button
+                            type="button"
+                            data-chat-report="Denunciar"
+                            style="width:100%;padding:10px 14px;background:transparent;border:none;border-top:1px solid rgba(255,255,255,0.08);color:#ff5252;font-size:0.92rem;font-weight:600;text-align:left;cursor:pointer;display:block;"
+                        >Denunciar</button>
+                    </div>
                 </div>
             </header>
 
             <main id="messages" aria-live="polite"></main>
 
             <form id="chatForm">
+                <label
+                    for="chatMediaInput"
+                    id="attachMediaBtn"
+                    aria-label="Adjuntar foto o video"
+                    style="display:inline-flex;align-items:center;justify-content:center;padding:0 10px;cursor:pointer;font-size:18px;user-select:none;"
+                >📎</label>
+                <input type="file" id="chatMediaInput" accept="image/*,video/*" style="display:none;">
                 <input
                     type="text"
                     id="messageInput"
@@ -44,7 +82,7 @@
     </div>
 
     <script src="https://space-duel-server-1.onrender.com/socket.io/socket.io.js"></script>
-    <script src="js/ads.js"></script>
+    <script src="js/admob.js"></script>
     <script src="js/chat.js"></script>
 </body>
 </html>

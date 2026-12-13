@@ -1,33 +1,60 @@
-// ================= ADMOB + CONTADORES (15 MENSAJES / 5 SKIPS) =================
+// ================= ADMOB + CONTADORES (4 MENSAJES / 4 SKIPS) =================
 
 const ADS_API_URL = "https://space-duel-server-1.onrender.com";
-const INTERSTITIAL_AD_ID = "ca-app-pub-9974496135349488/6520313527";
 
-const MESSAGE_AD_INTERVAL = 15;
-const SKIP_AD_INTERVAL = 5;
+const TEST_MODE = false;
+const REAL_INTERSTITIAL_AD_ID = "ca-app-pub-9974496135349488/6520313527";
+const TEST_INTERSTITIAL_AD_ID = "ca-app-pub-3940256099942544/1033173712";
+const INTERSTITIAL_AD_ID = TEST_MODE ? TEST_INTERSTITIAL_AD_ID : REAL_INTERSTITIAL_AD_ID;
+
+const MESSAGE_AD_INTERVAL = 4;
+const SKIP_AD_INTERVAL = 4;
 
 const MSG_COUNT_KEY = "lb_ad_msg_count";
 const SKIP_COUNT_KEY = "lb_ad_skip_count";
 
 let AdMobReady = false;
+let interstitialPrepared = false;
+let preparingInterstitial = false;
+
+async function preloadInterstitialAd() {
+  if (!AdMobReady || preparingInterstitial || interstitialPrepared) return;
+
+  try {
+    preparingInterstitial = true;
+    const { AdMob } = window.Capacitor.Plugins;
+    await AdMob.prepareInterstitial({
+      adId: INTERSTITIAL_AD_ID,
+      isTesting: TEST_MODE
+    });
+    interstitialPrepared = true;
+    console.log("Intersticial precargado:", INTERSTITIAL_AD_ID);
+  } catch (e) {
+    interstitialPrepared = false;
+    console.log("Error precargando intersticial:", e);
+  } finally {
+    preparingInterstitial = false;
+  }
+}
 
 async function initAdMob() {
   console.log("=== INIT ADMOB ===");
 
   try {
-    if (!window.Capacitor?.Plugins) {
-      console.log("Capacitor Plugins NO encontrados");
+    if (!window.Capacitor?.Plugins?.AdMob) {
+      console.log("Capacitor AdMob plugin NO encontrado");
       return;
     }
 
     const { AdMob } = window.Capacitor.Plugins;
     await AdMob.initialize({
       requestTrackingAuthorization: true,
-      initializeForTesting: false
+      initializeForTesting: TEST_MODE
     });
 
     AdMobReady = true;
-    console.log("AdMob listo");
+    console.log("AdMob listo (TEST_MODE =", TEST_MODE, ")");
+    await preloadInterstitialAd();
   } catch (e) {
     console.log("Error inicializando AdMob:", e);
   }
@@ -88,11 +115,17 @@ async function showInterstitialAd() {
 
   try {
     const { AdMob } = window.Capacitor.Plugins;
-    await AdMob.prepareInterstitial({ adId: INTERSTITIAL_AD_ID });
+    if (!interstitialPrepared) {
+      await preloadInterstitialAd();
+    }
     await AdMob.showInterstitial();
+    interstitialPrepared = false;
     console.log("Anuncio mostrado");
+    preloadInterstitialAd();
   } catch (e) {
+    interstitialPrepared = false;
     console.log("ERROR mostrando anuncio:", e);
+    preloadInterstitialAd();
   }
 }
 

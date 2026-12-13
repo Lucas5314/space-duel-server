@@ -8,6 +8,7 @@
   const remoteVideo = document.getElementById("remoteVideo");
   const statusEl = document.getElementById("status");
   const searchingOverlay = document.getElementById("searchingOverlay");
+  const searchingTextEl = document.getElementById("searchingText");
 
   const socket =
     window.socket ||
@@ -45,7 +46,18 @@
     }
   }
 
-  function setSearchingOverlay(visible) {
+  function setSearchingText(text) {
+    if (searchingTextEl) {
+      searchingTextEl.textContent = text;
+    } else if (searchingOverlay) {
+      searchingOverlay.textContent = text;
+    }
+  }
+
+  function setSearchingOverlay(visible, message) {
+    if (typeof message === "string") {
+      setSearchingText(message);
+    }
     if (searchingOverlay) {
       searchingOverlay.style.display = visible ? "flex" : "none";
     }
@@ -190,7 +202,7 @@
       const state = peerConnection.connectionState;
       if (state === "failed" || state === "disconnected") {
         cleanupPeer();
-        setSearchingOverlay(true);
+        setSearchingOverlay(true, "Conexión interrumpida...");
         setStatus("⚡ Conexión interrumpida");
       }
     };
@@ -261,7 +273,7 @@
     cleanupPeer();
     currentRoom = null;
     isSearching = true;
-    setSearchingOverlay(true);
+    setSearchingOverlay(true, "Buscando a alguien...");
 
     const identity = getIdentity();
     setStatus("🔎 Buscando pareja...");
@@ -275,7 +287,7 @@
     cleanupPeer();
     currentRoom = null;
     isSearching = true;
-    setSearchingOverlay(true);
+    setSearchingOverlay(true, "Buscando otra persona...");
 
     const identity = getIdentity();
     setStatus("⏭️ Buscando otra pareja...");
@@ -289,7 +301,7 @@
     cleanupPeer();
     currentRoom = null;
     isSearching = false;
-    setSearchingOverlay(true);
+    setSearchingOverlay(true, "En espera...");
 
     setStatus("🟢 Conectado (libre)");
     socket.emit("leave-call");
@@ -310,13 +322,13 @@
       cleanupPeer();
       currentRoom = null;
       isSearching = false;
-      setSearchingOverlay(true);
+      setSearchingOverlay(true, "Reconectando...");
       setStatus("🔴 Desconectado");
     });
 
     socket.on("searching-partner", () => {
       isSearching = true;
-      setSearchingOverlay(true);
+      setSearchingOverlay(true, "Buscando a alguien...");
       setStatus("🔎 Buscando pareja...");
     });
 
@@ -340,7 +352,7 @@
       currentRoom = null;
       window.room = null;
       isSearching = true;
-      setSearchingOverlay(true);
+      setSearchingOverlay(true, "Buscando a alguien...");
       setStatus("👋 La otra persona pasó. Buscando...");
     });
 
@@ -349,7 +361,7 @@
       currentRoom = null;
       window.room = null;
       isSearching = false;
-      setSearchingOverlay(true);
+      setSearchingOverlay(true, "Llamada finalizada");
       setStatus("🟢 Conectado (libre)");
     });
 
@@ -381,6 +393,8 @@
     findRandomPartner,
     skipPartner,
     leaveCall,
-    cleanupPeer
+    cleanupPeer,
+    setSearchingOverlay,
+    setSearchingText
   };
 })();

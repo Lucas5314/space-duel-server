@@ -129,7 +129,9 @@ async function loadPeople({ silent = false } = {}) {
             avatar.className = "person-avatar";
             avatar.src = photoUrl;
             avatar.alt = user.username || "Jugador";
+            avatar.loading = "lazy";
             avatar.style.objectFit = "cover";
+            avatar.style.objectPosition = "center";
             avatar.addEventListener("error", () => {
                 card.remove();
                 updateVisibleCount();

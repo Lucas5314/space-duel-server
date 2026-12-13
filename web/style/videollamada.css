@@ -96,13 +96,31 @@ video {
   position: absolute;
   inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 12px;
   padding: 16px;
   text-align: center;
   font-size: 15px;
   font-weight: bold;
   background-color: rgba(0, 0, 0, 0.55);
+}
+
+/* Ícono animado bonito de cargando videochat */
+.vc-spinner-ring {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 4px solid rgba(255, 225, 27, 0.22);
+  border-top-color: #ffe11b;
+  animation: vcSpin 0.85s linear infinite;
+}
+
+@keyframes vcSpin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* BARRA INFERIOR: SKIP + CAJA DE TEXTO */
@@ -159,4 +177,95 @@ video {
   font-weight: bold;
   cursor: pointer;
   flex-shrink: 0;
+}
+
+/* UTILIDAD Y MODAL DE CONFIRMACIÓN */
+.vc-hidden {
+  display: none !important;
+}
+
+.vc-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.vc-modal-card {
+  width: 100%;
+  max-width: 330px;
+  background: #181b22;
+  color: #ffffff;
+  border: 1px solid rgba(255, 225, 27, 0.35);
+  border-radius: 16px;
+  padding: 20px 18px;
+  text-align: center;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+
+.vc-modal-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #ffe11b;
+}
+
+.vc-modal-text {
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #ffffff;
+}
+
+.vc-modal-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.vc-btn {
+  flex: 1;
+  height: 40px;
+  border: none;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vc-btn-cancel {
+  background: #262b36;
+  color: #ffffff;
+}
+
+.vc-btn-confirm {
+  background: #ffe11b;
+  color: #111318;
+}
+
+/* AVISO: PRESIONA DOS VECES PARA SALIR */
+.vc-exit-toast {
+  position: fixed;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10000;
+  background: rgba(24, 27, 34, 0.95);
+  color: #ffe11b;
+  border: 1px solid rgba(255, 225, 27, 0.4);
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.vc-exit-toast.show {
+  opacity: 1;
 }

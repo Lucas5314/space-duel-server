@@ -1,1153 +1,314 @@
-/* Oculta cualquier icono de reproducción nativo de los navegadores móviles */
-
-video::-webkit-media-controls {
-    display: none !important;
-}
-video::-webkit-media-controls-panel {
-    display: none !important;
-}
-video::-webkit-media-controls-play-button {
-    display: none !important;
-}
-video::-webkit-media-controls-start-playback-button {
-    display: none !important;
-}
 * {
-  box-sizing: border-box;
-  -webkit-tap-highlight-color: transparent;
-  -webkit-touch-callout: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-*{
-    margin:0;
-    padding:0;
-    box-sizing:border-box;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
 }
 
-html,
-body{
-
-    width:100%;
-    height:100%;
-
-    overflow:hidden;
-
-    font-family:Arial,Helvetica,sans-serif;
-
-
-}
-body::before{
-
-    content:"";
-     
-
-    position:fixed;
-
-    inset:0;
-
-    background:linear-gradient(
-        -45deg,
-        #b42672,
-        #ff40402f,
-        #661fff3c,
-        #e5d36d3c,
-        #37ff7a46,
-        #00d9ff42,
-        #4f7bff3f,
-        #b84dff43
-    );
-
-    background-size:700% 700%;
-
-    animation:rainbowBackground 25s ease infinite;
-
-    opacity:0.18;
-
-    z-index:1;
-
-    pointer-events:none;
-
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    min-height: 100%;
+    background: #141312;
+    color: #f4f1ea;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overflow-x: hidden;
 }
 
-@keyframes aparecerPerfil {
-    0% {
-        opacity: 0;
-        filter: brightness(0.2);
-    }
-
-    40% {
-        opacity: 0.5;
-        filter: brightness(0.5);
-    }
-
-    70% {
-        opacity: 0.85;
-        filter: brightness(0.8);
-    }
-
-    100% {
-        opacity: 1;
-        filter: brightness(1);
-    }
+.hidden {
+    display: none !important;
 }
 
-
-
-@keyframes rainbowBackground{
-
-    0%{
-        background-position:0% 50%;
-    }
-
-    25%{
-        background-position:50% 100%;
-    }
-
-    50%{
-        background-position:100% 50%;
-    }
-
-    75%{
-        background-position:50% 0%;
-    }
-
-    100%{
-        background-position:0% 50%;
-    }
-
-}
-
-
-
-
-
-/* CONTENEDOR PRINCIPAL */
-
-.profile{
-
-    width:100%;
-
-    height:100%;
-
-    position:relative;
-
-    overflow:hidden;
-
-    padding:0;
-
-    z-index:2;
-
-}
-
-
-
-
-
-/* PARTE SUPERIOR */
-
-.topBar{
-
-    position:absolute;
-
-    top:max(15px, env(safe-area-inset-top));
-    right:max(20px, env(safe-area-inset-right));
-
-    width:auto;
-
-    text-align:right;
-
-}
-
-
-.playerInfo{
-
-    width:auto;
-
-}
-
-
-.playerRow{
-
-    display:flex;
-
-    align-items:center;
-
-    justify-content:flex-end;
-
-    gap:10px;
-
-}
-
-
-
-#playerName{
-
-    color:white;
-
-    font-size:clamp(25px,4vw,34px);
-
-    letter-spacing:1px;
-
-    text-shadow:0 0 15px cyan;
-
-}
-
-
-
-
-.flag{
-
-    color:#dff8ff;
-
-    font-size:clamp(16px,2vw,22px);
-
-}
-
-
-
-
-
-/* ESTADISTICAS */
-.miniStats{
-
-    display:flex;
-
-    flex-wrap:wrap;
-
-    justify-content:flex-end;
-
-    gap:8px;
-
-    margin-top:8px;
-
-}
-
-
-
-.stat{
-
-    color:white;
-
-   font-size:clamp(13px,1.5vw,18px);
-
-    display:flex;
-
-    align-items:center;
-
-    gap:5px;
-
-
-    background:rgba(0,0,0,.15);
-
-    padding:8px 12px;
-
-    border-radius:20px;
-
-    backdrop-filter:blur(5px);
-
-}
-
-
-
-
-.stat strong{
-
-    font-size:clamp(14px,1.8vw,20px);
-
-}
-
-
-
-
-
-
-
-/* NAVE */
-
-.shipContainer{
-    position:absolute;
-    left:50%;
-    top:50%;
-    transform:translate(-50%,-50%);
-    width:100%;
-    height:100%;
-    pointer-events:auto;
-}
-
-#characterCanvas{
-    width:100%;
-    height:100%;
-    position:relative;
-    z-index:5;
-    pointer-events:auto;
-    touch-action:none;
-}
-#shipEnergy{
-
-    position:absolute;
-
-    left:50%;
-    top:69%;
-
-    transform:translateX(-50%);
-
-    width:clamp(120px,18vw,180px);
-
-    pointer-events:none;
-
-    z-index:0;
-
-}
-
-
-
-
-#ship{
-
-    position:absolute;
-
-    left:50%;
-    top:50%;
-
-    transform:translate(-50%,-50%);
-
-    width:clamp(180px,30vw,320px);
-
-    z-index:2;
-
-    filter:
-        drop-shadow(0 0 25px cyan)
-        drop-shadow(0 0 55px #00d4ff);
-
-    animation:float 3s ease-in-out infinite;
-
-}
-#shipBase{
-
-    position:absolute;
-
-    left:50%;
-    top:60%;
-
-    transform:translateX(-50%);
-
-    width:clamp(260px,42vw,420px);
-
-    z-index:1;
-
-    pointer-events:none;
-
-}
-
-
-
-
-@keyframes float{
-
-    0%,100%{
-
-        transform:
-        translate(-50%,-50%)
-        translateY(0)
-        scale(1);
-
-    }
-
-    50%{
-
-        transform:
-        translate(-50%,-50%)
-        translateY(-12px)
-        scale(1.035);
-
-    }
-
-}
-
-
-
-
-
-/* NIVEL */
-
-.level{
-
-    position:absolute;
-
-    left:50%;
-    top:72%;
-
-    transform:translateX(-50%);
-
-    width:min(80vw,340px);
-
-    z-index:5;
-
-    font-size:clamp(16px,2vw,22px);
-
-}
-
-
-
-
-.level span{
-
-
-    color:white;
-
-    font-size:clamp(16px,2vw,22px);
-
-
-}
-
-
-
-
-
-.xpBar{
-
-
-    width:100%;
-
-    height: 16px;
-
-
-    margin-top:10px;
-
-
-    background:rgba(20,30,70,.8);
-
-
-    border-radius:20px;
-
-
-    overflow:hidden;
-
-
-}
-
-
-
-
-
-.xp{
-    border-radius:20px;
-
-
-    width:35%;
-
-
-    height:100%;
-
-
-    background:
-    linear-gradient(
-    90deg,
-    #00d4ff,
-    #00ff90
-    );
-
-}
-
-
-
-/* BOTONES MENU */
-
-/* =========================
-   BOTONES PERSONALIZADOS
-========================= */
-
-.menuButtons {
-
-    position: fixed;
-
-    right: 0;
-    bottom: -6px;
-
+.profile-sheet {
+    width: 100%;
+    max-width: 540px;
+    min-height: 100dvh;
+    margin: 0 auto;
+    background: #1d1b18;
     display: flex;
-
     flex-direction: column;
+}
 
-    align-items: flex-end;
+/* Parte superior: nombre + avatar a la izquierda, biografía a la derecha */
+.top-hero {
+    display: grid;
+    grid-template-columns: 38% 62%;
+    min-height: 210px;
+    background: linear-gradient(135deg, #6f6b64 0%, #4d4a45 100%);
+    overflow: hidden;
+}
 
+.hero-left {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #8f8980;
+    overflow: hidden;
+}
+
+.hero-top-bar {
+    display: flex;
+    align-items: center;
     gap: 8px;
-
-    z-index: 20;
-
+    padding: 10px 12px 6px;
 }
 
-
-/* BOTONES */
-
-.menuButtons button{
-
-    border:none;
-
-    outline:none;
-
-    padding:0;
-
-    margin:0;
-
-    background-color:transparent;
-
-    background-repeat:no-repeat;
-
-    background-position:center;
-
-    background-size:contain;
-
-    cursor:pointer;
-
-    transition:.2s;
-
+.back-pill {
+    background: rgba(0, 0, 0, 0.28);
+    color: #ffffff;
+    border: none;
+    border-radius: 999px;
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
 }
 
-
-/* =========================
-   BATALLA
-========================= */
-
-#worldBtn{
-
-    width:180px;
-
-    height:60px;
-
-    background-image:url("../assets/ui/btn-battle.png");
-
+.hero-name {
+    margin: 0;
+    font-size: clamp(1.15rem, 4.5vw, 1.55rem);
+    font-weight: 500;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-
-/* =========================
-   PLAY
-========================= */
-
-#playBtn{
-
-    width:180px;
-
-    height:60px;
-
-    background-image:url("../assets/ui/btn-play.png");
-
+.avatar-wrapper {
+    position: relative;
+    width: 100%;
+    height: 155px;
+    overflow: hidden;
+    flex-shrink: 0;
 }
 
-
-/* =========================
-   HOVER
-========================= */
-
-#worldBtn:hover,
-#playBtn:hover{
-
-    transform:scale(1.05);
-
-    filter:brightness(1.15);
-
+.profile-avatar {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: center top;
 }
 
-
-/* =========================
-   FOCUS
-========================= */
-
-#worldBtn:focus,
-#playBtn:focus{
-
-    outline:none;
-
+.hero-right {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: radial-gradient(circle at 30% 25%, #86827c 0%, #5c5852 100%);
+    overflow: hidden;
 }
 
+.bio-text {
+    margin: 0;
+    font-size: clamp(0.95rem, 3.8vw, 1.15rem);
+    line-height: 1.4;
+    color: #f3efe8;
+    word-break: break-word;
+}
 
-/* ================================= */
-/* BOTONES LATERALES */
-/* ================================= */
+/* Franja amarilla intermedia */
+.action-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    background: #e2b714;
+    color: #ffffff;
+}
 
-.sidebarButtons {
-    position: fixed;
+.fans-count {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #ffffff;
+}
 
-    left: 5px;
-    top: 12px;
+.action-buttons {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
 
+.strip-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    border: none;
+    color: #ffffff;
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 4px 6px;
+}
 
+.heart-icon {
+    font-size: 1rem;
+    line-height: 1;
+}
+
+/* Contenido y cuadrícula inferior */
+.profile-main {
+    flex: 1;
     display: flex;
     flex-direction: column;
+}
 
-    gap: 4px;
+.edit-section {
+    padding: 14px 16px;
+    background: #26231f;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
 
+.edit-section textarea {
+    width: 100%;
+    resize: vertical;
+    min-height: 70px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: #171513;
+    color: #ffffff;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 0.95rem;
+}
+
+.edit-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.primary-btn {
+    background: #e2b714;
+    color: #18150d;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.status-msg {
+    font-size: 0.85rem;
+    color: #e6dfd3;
+}
+
+.media-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-auto-rows: minmax(170px, 1fr);
+    background: #23211e;
+}
+
+.media-tile {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 170px;
+    background: #2c2925;
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    overflow: hidden;
+}
+
+.media-thumb {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    display: block;
+    object-fit: cover;
+}
+/* Menú de tres puntos (Reportar / Denunciar en rojo) */
+.profile-menu-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.strip-more-btn {
+    background: rgba(0, 0, 0, 0.22);
+    color: #ffffff;
+    border: none;
+    border-radius: 999px;
+    width: 30px;
+    height: 30px;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.profile-more-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    min-width: 145px;
+    background: #1f1d1a;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    overflow: hidden;
     z-index: 50;
 }
 
-.sidebarButtons button {
-
-    position: relative;
-
-    width: 48px;
-    height: 48px;
-
-    flex-shrink: 0;
-
-    border: none;
-    background-color: transparent;
-
-    background-size: contain;
-    background-repeat: no-repeat;
-    background-position: center;
-
-    cursor: pointer;
-}
-
-
-/* ========================= */
-/* FONDOS DEL PERFIL */
-/* ========================= */
-
-/* ========================= */
-/* FONDO DEL PERFIL */
-/* ========================= */
-/* ========================= */
-/* FONDO DEL PERFIL */
-/* ========================= */
-
-#profileBackground {
-    position: fixed;
-    inset: 0;
-    width: 100vw;
-    height: 100vh;
-    z-index: 0;
-    overflow: hidden;
-    background: #000;
-}
-
-.world {
-    position: absolute;
-    inset: 0;
+.danger-menu-item {
     width: 100%;
-    height: 100%;
-    z-index: 0;
-    opacity: 0;
-    transition: opacity 0.5s ease;
-}
-
-.world.active {
-    opacity: 1;
-}
-
-.world video {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 100vw;
-    height: 100vh;
-    object-fit: cover;
+    padding: 11px 14px;
+    background: transparent;
+    border: none;
+    color: #ff5252;
+    font-size: 0.92rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
     display: block;
 }
 
-.profile {
-    position: relative;
-    z-index: 2;
+.danger-menu-item + .danger-menu-item {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-
-/* ESTRELLAS */
-
-#stars{
-
-    z-index:1;
-
+.danger-menu-item:active {
+    background: rgba(255, 82, 82, 0.14);
 }
 
-
-
-/*=========================
-        NEWS POPUP
-=========================*/
-
-#newsPopup{
-
-    position:fixed;
-
-    inset:0;
-
-    display:flex;
-
-    justify-content:center;
-
-    align-items:center;
-
-    z-index:9999;
-
-}
-
-#popupBackground{
-
-    position:absolute;
-
-    inset:0;
-
-    background:rgba(0,0,0,.6);
-
-}
-
-#popupWindow{
-
-    position:relative;
-
-    display:flex;
-
-    justify-content:center;
-
-    align-items:center;
-
-    width:90vw;
-
-    height:80vh;
-
-    animation:popupShow .25s ease;
-
-}
-
-#popupImage{
-
-    width:auto;
-
-    height:auto;
-
-    max-width:90%;
-
-    max-height:90%;
-
-    object-fit:contain;
-
-    display:block;
-
-}
-
-#popupClose{
-
-    position:absolute;
-
-    top:0;
-
-    right:0;
-
-    width:60px;
-
-    cursor:pointer;
-
-    transition:.2s;
-
-    z-index:10;
-
-}
-
-#popupClose:hover{
-
-    transform:scale(1.1);
-
-}
-
-@keyframes popupShow{
-
-    from{
-
-        opacity:0;
-        transform:scale(.8);
-
-    }
-
-    to{
-
-        opacity:1;
-        transform:scale(1);
-
-    }
-
-}
-.profileCard {
-    position: fixed;
-    top: 0;
-    right: 0;
-
-    width:420px;
-    height:180px;
-
-    padding:28px 30px;
-
-    background:
-        url("../assets/icons/card.png")
-        center / 100% 100%
-        no-repeat;
-
-    z-index:10;
-
-}
-
-
-.playerInfo{
-
-    width:100%;
-
-}
-
-
-.playerRow{
-
-    display:flex;
-
-    align-items:center;
-
-    justify-content:flex-start;
-
-    gap:10px;
-
-}
-
-
-#playerName{
-
-    margin:0;
-
-    color:white;
-
-    font-size:clamp(24px,3vw,34px);
-
-    letter-spacing:1px;
-
-    text-shadow:0 0 15px cyan;
-
-}
-
-
-.flag{
-
-    color:#dff8ff;
-
-    font-size:18px;
-
-}
-
-
-.miniStats{
-
-    display:flex;
-
-    align-items:center;
-
-    justify-content:flex-start;
-
-    gap:15px;
-
-    margin-top:18px;
-
-}
-
-
-.stat{
-
-    display:flex;
-
-    align-items:center;
-
-    gap:4px;
-
-    padding:0;
-
-    background:none;
-
-    border-radius:0;
-
-    backdrop-filter:none;
-
-    color:white;
-
-}
-
-
-.stat strong{
-
-    font-size:18px;
-
-}
-#nameError{
-
-    display:none;
-
-    margin-top:8px;
-
-    padding:8px 14px;
-
-    border:1px solid rgba(255,80,80,.7);
-
-    border-radius:10px;
-
-    background:rgba(80,0,0,.45);
-
-    color:#ff8f8f;
-
-    font-size:14px;
-
-    text-align:center;
-
-    animation:errorAppear .2s ease;
-
-}
-
-
-#nameError.show{
-
-    display:block;
-
-}
-
-
-@keyframes errorAppear{
-
-    from{
-
-        opacity:0;
-
-        transform:translateY(-5px);
-
-    }
-
-    to{
-
-        opacity:1;
-
-        transform:translateY(0);
-
-    }
-
-}
-/* =========================
-   MONEDAS
-========================= */
-
-#coinsBtn{
-
-    position:fixed;
-
-    top:0;
-    left:50%;
-
-    transform:translateX(-50%);
-
-    display:flex;
-
-    align-items:center;
-    justify-content:center;
-
-    gap:8px;
-
-    padding:8px 18px;
-
-    background:none;
-    border:none;
-
-    cursor:pointer;
-
-    z-index:100;
-
-}
-
-
-#coinIcon{
-
-    width:45px;
-    height:45px;
-
-    object-fit:contain;
-
-}
-
-
-#coinsAmount{
-
-    font-size:24px;
-
-    font-weight:bold;
-
-    color:white;
-
-    text-shadow:
-        0 0 8px black,
-        0 0 15px cyan;
-
-}
-
-
-#coinsPlus{
-
-    width:28px;
-    height:28px;
-
-    object-fit:contain;
-
-    transition:.2s;
-
-}
-
-
-#coinsBtn:hover #coinsPlus{
-
-    transform:scale(1.15);
-
-}
-/* =========================
-   EMOTE
-========================= */
-
-#emoteVideo{
-
-    position:absolute;
-
-    left:50%;
-    top:50%;
-
-    transform:translate(-50%,-50%);
-
-    width:clamp(180px,30vw,320px);
-
-    height:auto;
-
-    object-fit:contain;
-
-    display:none;
-
-    z-index:10;
-
-    pointer-events:none;
-
-}
-.emoteBtn{
-
-    position:absolute;
-
-    left:50%;
-    top:calc(50% + 190px);
-
-    transform:translateX(-50%);
-
-    width:42px;
-    height:42px;
-
-    border:none;
-
-    background:transparent;
-
-    font-size:24px;
-
-    cursor:pointer;
-
-    z-index:30;
-
-}
-/* ========================================= */
-/* ETIQUETA DE NOMBRE EN ESQUINA SUPERIOR DERECHA */
-/* ========================================= */
-.playerTagTopRight {
-    position: absolute;
-    top: 15px;
-    right: 20px;
-    background: rgba(0, 0, 0, 0.6);
-    border: 2px solid rgba(255, 255, 255, 0.2);
-    padding: 8px 16px;
-    border-radius: 20px;
-    color: #ffffff;
-    font-family: inherit;
-    font-weight: bold;
-    font-size: 1rem;
-    z-index: 100; /* Incrementado para estar por encima de todo */
-    backdrop-filter: blur(5px);
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
-    opacity: 0;
-    animation: fadeInOnly 0.4s ease forwards;
-    animation-delay: 0.5s;
-    pointer-events: auto !important; /* Fuerza a recibir clics */
-}
-
-.userInfoCard {
+/* Botón discreto para eliminar cuenta propia */
+.delete-account-link {
+    margin-left: auto;
     background: transparent;
     border: none;
-    color: #00d4ff;
-    font-weight: bold;
+    color: #ff6b6b;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: underline;
     cursor: pointer;
-    pointer-events: auto !important; /* Fuerza a recibir clics */
-    position: relative;
-    z-index: 101;
-    transition: transform 0.2s ease, filter 0.2s ease;
+    padding: 4px 2px;
 }
 
-.userInfoCard:hover {
-    transform: scale(1.05);
-    filter: brightness(1.2);
-}
-/* ========================================= */
-/* RECUADRO CONFIRMACIÓN SALIR DEL JUEGO     */
-/* ========================================= */
-.exit-modal {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.75);
-    display: none;
+/* Botón discreto para borrar una foto/video propio en .media-tile */
+.media-delete-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    border: none;
+    background: rgba(0, 0, 0, 0.65);
+    color: #ffffff;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    z-index: 5;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    z-index: 99999;
-    backdrop-filter: blur(4px);
-}
-
-.exit-modal.is-open {
-    display: flex;
-}
-
-.exit-modal-box {
-    background: #1a1f2e;
-    color: #ffffff;
-    border: 2px solid rgba(255, 255, 255, 0.25);
-    border-radius: 16px;
-    padding: 24px 32px;
-    text-align: center;
-    min-width: 280px;
-    max-width: 90vw;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.7);
-}
-
-.exit-modal-text {
-    margin: 0 0 20px;
-    font-size: 1.15rem;
-    font-weight: bold;
-}
-
-.exit-modal-buttons {
-    display: flex;
-    gap: 16px;
-    justify-content: center;
-}
-
-.exit-modal-buttons button {
-    padding: 10px 26px;
-    border-radius: 10px;
-    border: none;
-    font-size: 1rem;
-    font-weight: bold;
-    cursor: pointer;
-    transition: transform 0.15s ease;
-}
-
-.exit-modal-buttons button:active {
-    transform: scale(0.95);
-}
-
-#cancelExitBtn {
-    background: #4a5568;
-    color: #ffffff;
-}
-
-#confirmExitBtn {
-    background: #e53e3e;
-    color: #ffffff;
 }

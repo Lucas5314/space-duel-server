@@ -1,5 +1,5 @@
-const NativePurchases = Capacitor?.Plugins?.NativePurchases || null;
-const AppPlugin = Capacitor?.Plugins?.App || null;
+const NativePurchases = window.Capacitor?.Plugins?.NativePurchases || null;
+const AppPlugin = window.Capacitor?.Plugins?.App || null;
 
 const PURCHASE_TYPE = {
     INAPP: "inapp",
@@ -9,6 +9,8 @@ const PURCHASE_TYPE = {
 const API_URL = "https://space-duel-server-1.onrender.com";
 const SUBSCRIPTION_SKU = "premium";
 const SUBSCRIPTION_PLAN_ID = "premium-mensual";
+const PENDING_SUB_KEY = "lb_pending_sub_v1";
+
 const clickSound = new Audio("assets/audio/click.m4a");
 clickSound.volume = 0.4;
 
@@ -33,10 +35,11 @@ let billingReady = false;
 let purchaseInProgress = false;
 let syncInFlight = null;
 let subProductAvailable = false;
+let lastPlayDiagnostic = "";
 
 function refreshButtonState() {
     if (!subscribeBtn) return;
-    subscribeBtn.disabled = purchaseInProgress || !billingReady || !subProductAvailable;
+    subscribeBtn.disabled = purchaseInProgress || !billingReady;
 }
 
 function setStatusText(active, untilIso) {
@@ -69,14 +72,24 @@ async function cargarEstadoSuscripcion() {
 }
 
 async function comprobarGooglePlay() {
-    if (!NativePurchases || typeof NativePurchases.isBillingSupported !== "function") {
+    if (!NativePurchases) {
+        lastPlayDiagnostic = "NativePurchases plugin no disponible";
+        return false;
+    }
+    if (typeof NativePurchases.isBillingSupported !== "function") {
+        lastPlayDiagnostic = "isBillingSupported no disponible";
         return false;
     }
 
     try {
-        const { isBillingSupported } = await NativePurchases.isBillingSupported();
-        return Boolean(isBillingSupported);
+        const result = await NativePurchases.isBillingSupported();
+        const supported = Boolean(result?.isBillingSupported);
+        if (!supported) {
+            lastPlayDiagnostic = "Google Play Billing no soportado en este dispositivo/instalación";
+        }
+        return supported;
     } catch (err) {
+        lastPlayDiagnostic = err?.message || String(err);
         console.error("Error comprobando Google Play:", err);
         return false;
     }
@@ -106,21 +119,28 @@ async function cargarSuscripcionEnPlay() {
         });
 
         const found = Array.isArray(products)
-            ? products.find((p) => (p.identifier || p.productId) === SUBSCRIPTION_SKU)
+            ? products.find((p) => (p.identifier || p.productId || p.sku) === SUBSCRIPTION_SKU)
             : null;
 
         if (found) {
             subProductAvailable = true;
+            lastPlayDiagnostic = "";
             const priceLabel = extraerPrecioProducto(found);
             if (subscribeBtn) {
                 subscribeBtn.textContent = priceLabel
-                    ? `Suscribirse (${priceLabel}/mes)`
-                    : "Suscribirse a Premium";
+                    ? `Assinar Premium · ${priceLabel}/mês`
+                    : "Assinar Premium";
             }
+        } else {
+            subProductAvailable = false;
+            lastPlayDiagnostic = `Producto "${SUBSCRIPTION_SKU}" no devuelto por Google Play`;
         }
         refreshButtonState();
     } catch (err) {
+        subProductAvailable = false;
+        lastPlayDiagnostic = err?.message || String(err);
         console.error("Error cargando producto de suscripción:", err);
+        refreshButtonState();
     }
 }
 
@@ -208,9 +228,16 @@ async function comprarSuscripcion() {
     if (purchaseInProgress) return;
 
     try {
-        if (!billingReady || !subProductAvailable) {
-            alert("La suscripción no está disponible en este momento.");
+        if (!billingReady) {
+            alert(
+                `Google Play no está listo (${lastPlayDiagnostic || "sin conexión a Google Play"}). ` +
+                "Verifica que instalaste la app desde Prueba interna con tu cuenta de prueba."
+            );
             return;
+        }
+
+        if (!subProductAvailable) {
+            await cargarSuscripcionEnPlay();
         }
 
         purchaseInProgress = true;
@@ -308,9 +335,13 @@ async function iniciarPremium() {
     await cargarEstadoSuscripcion();
 
     const disponible = await comprobarGooglePlay();
-    if (!disponible) return;
+    if (!disponible) {
+        refreshButtonState();
+        return;
+    }
 
     billingReady = true;
+    refreshButtonState();
     await cargarSuscripcionEnPlay();
     await recuperarSuscripcionesPendientes(false);
 }

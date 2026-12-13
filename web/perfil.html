@@ -3,34 +3,87 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Perfil - Laugh Battles</title>
+    <title>Perfil - Brvshli</title>
     <link rel="stylesheet" href="style/perfil.css">
 </head>
 <body>
-    <div id="profileApp">
-        <header id="profileHeader">
-            <button type="button" id="backBtn" aria-label="Volver">←</button>
-            <span id="headerTitle">Perfil</span>
+    <div id="profileApp" class="profile-sheet">
+        <header id="profileHeader" class="top-hero">
+            <div class="hero-left">
+                <div class="hero-top-bar">
+                    <button type="button" id="backBtn" class="back-pill" aria-label="Volver">←</button>
+                    <h1 id="profileName" class="hero-name">Cargando...</h1>
+                </div>
+                <div class="avatar-wrapper">
+                    <img
+                        id="profileAvatar"
+                        src=""
+                        alt="Foto de perfil"
+                        class="profile-avatar"
+                        onerror="this.onerror=null; this.style.display='none';"
+                    >
+                </div>
+            </div>
+
+            <div class="hero-right">
+                <p id="profileBioText" class="bio-text"></p>
+            </div>
         </header>
 
-        <main id="profileContent">
-            <div class="avatar-wrapper">
-                <img id="profileAvatar" src="" alt="Foto de perfil" class="profile-avatar">
-                <label id="changePhotoLabel" class="photo-btn hidden" for="avatarInput">Cambiar foto</label>
+        <section class="action-strip" aria-label="Acciones de perfil">
+            <div class="fans-counter">
+                <span id="headerTitle" class="fans-count">Perfil</span>
+            </div>
+
+            <div class="action-buttons">
+                <label id="changePhotoLabel" class="strip-action hidden" for="avatarInput">
+                    <span class="heart-icon" aria-hidden="true">♥</span>
+                    <span>Cambiar foto</span>
+                </label>
                 <input type="file" id="avatarInput" accept="image/*" class="hidden">
+
+                <label id="addPostLabel" class="strip-action hidden" for="postMediaInput">
+                    <span class="heart-icon" aria-hidden="true">+</span>
+                    <span>Publicar</span>
+                </label>
+                <input type="file" id="postMediaInput" accept="image/*,video/*" class="hidden">
+
+                <button type="button" id="sendMessageBtn" class="strip-action primary-btn hidden">
+                    <span class="heart-icon" aria-hidden="true">♥</span>
+                    <span>Mandar mensaje</span>
+                </button>
+
+                <div id="profileMenuWrap" class="profile-menu-wrap hidden">
+                    <button type="button" id="profileMoreBtn" class="strip-more-btn" aria-label="Opciones">⋮</button>
+                    <div id="profileMoreMenu" class="profile-more-menu hidden" role="menu">
+                        <button type="button" class="danger-menu-item" data-report-action="Reportar">Reportar</button>
+                        <button type="button" class="danger-menu-item" data-report-action="Denunciar">Denunciar</button>
+                    </div>
+                </div>
             </div>
+        </section>
 
-            <h1 id="profileName">Cargando...</h1>
-
-            <p id="profileBioText" class="bio-text"></p>
-
+        <main id="profileContent" class="profile-main">
             <div id="editBioSection" class="edit-section hidden">
-                <textarea id="bioInput" rows="3" maxlength="220" placeholder="Escribe una descripción sobre ti..."></textarea>
-                <button type="button" id="saveProfileBtn" class="primary-btn">Guardar perfil</button>
-                <span id="saveStatus" class="status-msg"></span>
+                <textarea
+                    id="bioInput"
+                    rows="3"
+                    maxlength="220"
+                    placeholder="Escribe una descripción sobre ti..."
+                ></textarea>
+                <div class="edit-actions">
+                    <button type="button" id="saveProfileBtn" class="primary-btn">Guardar perfil</button>
+                    <span id="saveStatus" class="status-msg"></span>
+                    <button type="button" id="deleteAccountBtn" class="delete-account-link">Eliminar cuenta</button>
+                </div>
             </div>
 
-            <button type="button" id="sendMessageBtn" class="primary-btn hidden">Mandar mensaje</button>
+            <div id="mediaGrid" class="media-grid" aria-label="Galería">
+                <div class="media-tile"></div>
+                <div class="media-tile"></div>
+                <div class="media-tile"></div>
+                <div class="media-tile"></div>
+            </div>
         </main>
     </div>
 
