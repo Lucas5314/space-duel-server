@@ -182,16 +182,7 @@
       if (reel.avatar_url) {
         dom.avatarBox.innerHTML = `<img src="${escapeHtml(reel.avatar_url)}" alt="${escapeHtml(reel.username || "Avatar")}" class="w-full h-full object-cover" />`;
       } else {
-        dom.avatarBox.innerHTML = `
-          <span class="custom-icon-slot w-7 h-7" data-icon-key="avatarFlame">
-            <img class="custom-icon" alt="" />
-            <svg class="icon-fallback w-7 h-7 fill-current text-brvshli-pink" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M13.5 2.5C13.7 6.1 11.4 8.4 9.5 10.4C7.7 12.3 6.5 14.1 6.5 16.5C6.5 19.8 9.1 22 12.3 22C15.8 22 18.5 19.3 18.5 15.7C18.5 12.6 16.7 10.2 15.2 8.2C14.3 7 13.7 5.2 13.5 2.5Z"
-              />
-            </svg>
-          </span>
-        `;
+        dom.avatarBox.innerHTML = `<span class="custom-icon-slot w-7 h-7" data-icon-key="avatarFlame"><img class="custom-icon" alt="" /><svg class="icon-fallback w-7 h-7 fill-current text-brvshli-pink" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2.5C13.7 6.1 11.4 8.4 9.5 10.4C7.7 12.3 6.5 14.1 6.5 16.5C6.5 19.8 9.1 22 12.3 22C15.8 22 18.5 19.3 18.5 15.7C18.5 12.6 16.7 10.2 15.2 8.2C14.3 7 13.7 5.2 13.5 2.5Z" /></svg></span>`;
         applyCustomIcons();
       }
     }
@@ -218,8 +209,7 @@
       dom.reelCaption.style.display = reel.caption ? "" : "none";
     }
     if (dom.reelAudio) {
-      dom.reelAudio.querySelector("span:last-child").textContent =
-        `Video original — @${reel.username || "brvshli"}`;
+      dom.reelAudio.querySelector("span:last-child").textContent = `Video original — @${reel.username || "brvshli"}`;
     }
     if (dom.captionBlock) {
       dom.captionBlock.style.display = state.showCaption ? "" : "none";
@@ -232,18 +222,7 @@
     }
     const yPercent = slotPos * 100;
     const preloadAttr = slotPos === 0 ? "auto" : (slotPos === 1 ? "metadata" : "none");
-    return `
-      <div class="reel-slot" data-slot="${slotPos}" data-reel-index="${index}" style="transform:translate3d(0,${yPercent}%,0);opacity:${slotPos === 0 ? 1 : 0.92};">
-        <video
-          class="reel-video w-full h-full object-cover bg-black"
-          src="${escapeHtml(reel.video_url)}"
-          playsinline
-          webkit-playsinline="true"
-          loop
-          preload="${preloadAttr}"
-        ></video>
-      </div>
-    `;
+    return `<div class="reel-slot" data-slot="${slotPos}" data-reel-index="${index}" style="transform:translate3d(0,${yPercent}%,0);opacity:${slotPos === 0 ? 1 : 0.92};"><video class="reel-video w-full h-full object-cover bg-black" src="${escapeHtml(reel.video_url)}" playsinline webkit-playsinline="true" loop preload="${preloadAttr}"></video></div>`;
   }
 
   function renderViewportSlots(instant = false) {
@@ -251,12 +230,9 @@
     const idx = state.activeIndex;
 
     if (state.reels.length === 0) {
-      dom.viewport.innerHTML = `
-        <div class="w-full h-full flex flex-col items-center justify-center px-6 text-center gap-3 text-white/80">
-          <p class="text-sm font-medium">${state.isLoading ? "Cargando reels..." : "Aún no hay videos de posts disponibles."}</p>
-          ${!state.isLoading ? `<button id="retryFeedBtn" type="button" class="px-4 py-2 rounded-full bg-brvshli-pink text-white text-xs font-semibold">Reintentar</button>` : ""}
-        </div>
-      `;
+      const msg = state.isLoading ? "Cargando reels..." : "Aún no hay videos de posts disponibles.";
+      const retryBtn = !state.isLoading ? `<button id="retryFeedBtn" type="button" class="px-4 py-2 rounded-full bg-brvshli-pink text-white text-xs font-semibold">Reintentar</button>` : "";
+      dom.viewport.innerHTML = `<div class="w-full h-full flex flex-col items-center justify-center px-6 text-center gap-3 text-white/80"><p class="text-sm font-medium">${msg}</p>${retryBtn}</div>`;
       document.getElementById("retryFeedBtn")?.addEventListener("click", () => loadReels({ reset: true }));
       syncOverlayUI();
       return;
@@ -568,12 +544,7 @@
       dom.commentsList.innerHTML = `<p class="text-white/50 text-xs">Aún no hay comentarios. ¡Escribe el primero!</p>`;
       return;
     }
-    dom.commentsList.innerHTML = list.map((c) => `
-      <div class="rounded-2xl bg-white/5 px-3.5 py-2.5">
-        <div class="text-xs font-semibold text-brvshli-pink">${escapeHtml(c.username || "Usuario")}</div>
-        <div class="text-xs text-white/90 mt-0.5">${escapeHtml(c.comment_text)}</div>
-      </div>
-    `).join("");
+    dom.commentsList.innerHTML = list.map((c) => `<div class="rounded-2xl bg-white/5 px-3.5 py-2.5"><div class="text-xs font-semibold text-brvshli-pink">${escapeHtml(c.username || "Usuario")}</div><div class="text-xs text-white/90 mt-0.5">${escapeHtml(c.comment_text)}</div></div>`).join("");
     dom.commentsList.scrollTop = dom.commentsList.scrollHeight;
   }
 
