@@ -58,6 +58,120 @@ const myPlayerId = myPlayer?.id ? String(myPlayer.id) : null;
 const isMe = Boolean(myPlayerId) && (isOwnMode || (paramUserId && String(paramUserId) === myPlayerId));
 const targetUserId = isMe ? myPlayerId : (paramUserId || (activeProfile && String(activeProfile.id)));
 
+// ======================================
+// VISOR EN PANTALLA COMPLETA (LIGHTBOX)
+// ======================================
+
+let lightboxOverlay = null;
+let lightboxContent = null;
+
+function ensureLightbox() {
+    if (lightboxOverlay) return;
+
+    lightboxOverlay = document.createElement("div");
+    lightboxOverlay.id = "postLightbox";
+    lightboxOverlay.style.cssText = [
+        "position:fixed",
+        "inset:0",
+        "background:rgba(0,0,0,0.95)",
+        "z-index:9999",
+        "display:none",
+        "align-items:center",
+        "justify-content:center",
+        "padding:16px"
+    ].join(";");
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Cerrar vista completa");
+    closeBtn.textContent = "✕";
+    closeBtn.style.cssText = [
+        "position:fixed",
+        "top:16px",
+        "right:16px",
+        "width:42px",
+        "height:42px",
+        "border-radius:50%",
+        "border:1px solid rgba(255,255,255,0.28)",
+        "background:rgba(20,22,28,0.85)",
+        "color:#ffffff",
+        "font-size:20px",
+        "font-weight:700",
+        "cursor:pointer",
+        "z-index:10001"
+    ].join(";");
+
+    lightboxContent = document.createElement("div");
+    lightboxContent.style.cssText = [
+        "width:100%",
+        "height:100%",
+        "max-width:920px",
+        "max-height:92vh",
+        "display:flex",
+        "flex-direction:column",
+        "align-items:center",
+        "justify-content:center",
+        "gap:10px"
+    ].join(";");
+
+    closeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        closeLightbox();
+    });
+
+    lightboxOverlay.addEventListener("click", (e) => {
+        if (e.target === lightboxOverlay || e.target === lightboxContent) {
+            closeLightbox();
+        }
+    });
+
+    lightboxOverlay.appendChild(closeBtn);
+    lightboxOverlay.appendChild(lightboxContent);
+    document.body.appendChild(lightboxOverlay);
+}
+
+function openLightbox(item, url) {
+    ensureLightbox();
+    lightboxContent.innerHTML = "";
+
+    if (item.media_type === "video") {
+        const vid = document.createElement("video");
+        vid.src = url;
+        vid.controls = true;
+        vid.autoplay = true;
+        vid.playsInline = true;
+        vid.style.cssText = "max-width:100%;max-height:85vh;border-radius:10px;background:#000;";
+        lightboxContent.appendChild(vid);
+    } else {
+        const img = document.createElement("img");
+        img.src = url;
+        img.alt = item.caption || "Publicación";
+        img.style.cssText = "max-width:100%;max-height:85vh;object-fit:contain;border-radius:10px;";
+        lightboxContent.appendChild(img);
+    }
+
+    if (item.caption) {
+        const cap = document.createElement("div");
+        cap.textContent = item.caption;
+        cap.style.cssText = "color:#ffffff;font-size:14px;text-align:center;max-width:90%;";
+        lightboxContent.appendChild(cap);
+    }
+
+    lightboxOverlay.style.display = "flex";
+}
+
+function closeLightbox() {
+    if (!lightboxOverlay) return;
+    const vid = lightboxOverlay.querySelector("video");
+    if (vid) {
+        vid.pause();
+        vid.removeAttribute("src");
+        vid.load();
+    }
+    lightboxOverlay.style.display = "none";
+    if (lightboxContent) lightboxContent.innerHTML = "";
+}
+
 if (avatarEl) {
     avatarEl.style.objectFit = "cover";
     avatarEl.addEventListener("error", () => {
@@ -122,7 +236,10 @@ function renderMediaGrid(items = []) {
     mediaGrid.innerHTML = "";
 
     const posts = Array.isArray(items)
-        ? items.filter((item) => item.context_type !== "avatar")
+        ? items.filter((item) => {
+            const ctx = String(item?.context_type || "post").toLowerCase();
+            return ctx !== "avatar" && ctx !== "chat";
+        })
         : [];
 
     const totalTiles = Math.max(4, posts.length);
@@ -134,19 +251,25 @@ function renderMediaGrid(items = []) {
         const item = posts[i];
         if (item && item.public_url) {
             const url = resolveMediaUrl(item.public_url);
+            tile.style.position = "relative";
+            tile.style.cursor = "pointer";
+
             if (item.media_type === "video") {
                 const vid = document.createElement("video");
                 vid.src = url;
                 vid.className = "media-thumb";
-                vid.controls = true;
+                vid.controls = false;
+                vid.muted = true;
                 vid.playsInline = true;
                 vid.preload = "metadata";
+                vid.style.pointerEvents = "none";
                 tile.appendChild(vid);
             } else {
                 const img = document.createElement("img");
                 img.src = url;
                 img.alt = item.caption || "Publicación";
                 img.className = "media-thumb";
+                img.style.pointerEvents = "none";
                 img.onerror = function () {
                     this.onerror = null;
                     this.style.display = "none";
@@ -154,12 +277,33 @@ function renderMediaGrid(items = []) {
                 tile.appendChild(img);
             }
 
+            tile.addEventListener("click", () => {
+                openLightbox(item, url);
+            });
+
             if (isMe && myPlayerId) {
                 const delBtn = document.createElement("button");
                 delBtn.type = "button";
                 delBtn.className = "media-delete-btn";
                 delBtn.setAttribute("aria-label", "Eliminar publicación");
                 delBtn.textContent = "✕";
+                delBtn.style.cssText = [
+                    "position:absolute",
+                    "top:6px",
+                    "right:6px",
+                    "width:26px",
+                    "height:26px",
+                    "border-radius:50%",
+                    "border:none",
+                    "background:rgba(0,0,0,0.72)",
+                    "color:#ffffff",
+                    "font-size:13px",
+                    "font-weight:700",
+                    "line-height:1",
+                    "cursor:pointer",
+                    "z-index:5"
+                ].join(";");
+
                 delBtn.addEventListener("click", async (e) => {
                     e.stopPropagation();
                     if (!confirm("¿Eliminar esta publicación?")) return;
@@ -172,6 +316,7 @@ function renderMediaGrid(items = []) {
                         const data = await res.json();
                         if (res.ok && data.success) {
                             await loadUserMedia();
+                            if (saveStatus) saveStatus.textContent = "Publicación eliminada";
                         } else if (saveStatus) {
                             saveStatus.textContent = "No se pudo eliminar";
                         }

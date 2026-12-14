@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>brvshli — Reels</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            brvshli: {
+              pink: '#ff2a78',
+              pinkBright: '#ff428c',
+              pinkDim: 'rgba(255, 42, 120, 0.18)',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+
+      --accent-pink: #ff2a78;
+      --accent-pink-glow: rgba(255, 42, 120, 0.45);
+      --touch-min: 44px;
+      --rail-width: 72px;
+      --header-height: 56px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #09080c;
+      color: #ffffff;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+
+    .desktop-stage {
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(255, 42, 120, 0.08), transparent 45%),
+        radial-gradient(circle at 80% 85%, rgba(255, 110, 64, 0.06), transparent 50%),
+        #09080c;
+      padding: 12px;
+    }
+
+    .reel-device {
+      position: relative;
+      width: min(100vw, calc(100dvh * 9 / 16 - 24px));
+      height: min(100dvh, calc(100vw * 16 / 9));
+      max-width: 440px;
+      max-height: 920px;
+      aspect-ratio: 9 / 16;
+      background: #0d0a10;
+      border-radius: 32px;
+      overflow: hidden;
+      box-shadow:
+        0 24px 70px rgba(0, 0, 0, 0.75),
+        0 0 0 1px rgba(255, 255, 255, 0.08);
+      touch-action: pan-x;
+      user-select: none;
+    }
+
+    @media (max-width: 640px) {
+      .desktop-stage {
+        padding: 0;
+        background: #09080c;
+      }
+      .reel-device {
+        width: 100vw;
+        height: 100dvh;
+        max-width: none;
+        max-height: none;
+        aspect-ratio: auto;
+        border-radius: 0;
+        box-shadow: none;
+      }
+    }
+
+    .reel-viewport {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .reel-slot {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      will-change: transform, opacity;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+
+    .reel-slot.no-transition {
+      transition: none !important;
+    }
+
+    .scrim-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: calc(var(--safe-top) + 116px);
+      background: linear-gradient(
+        to bottom,
+        rgba(8, 6, 12, 0.62) 0%,
+        rgba(8, 6, 12, 0.24) 55%,
+        rgba(8, 6, 12, 0) 100%
+      );
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .scrim-bottom {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: calc(var(--safe-bottom) + 190px);
+      background: linear-gradient(
+        to top,
+        rgba(8, 6, 12, 0.78) 0%,
+        rgba(8, 6, 12, 0.38) 52%,
+        rgba(8, 6, 12, 0) 100%
+      );
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .chrome-shadow {
+      filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.55));
+    }
+
+    .text-scrim {
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+    }
+
+    .reel-header {
+      position: absolute;
+      top: calc(var(--safe-top) + 10px);
+      left: calc(var(--safe-left) + 16px);
+      right: calc(var(--safe-right) + 12px);
+      height: var(--header-height);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 25;
+      pointer-events: none;
+    }
+
+    .reel-header .interactive-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      pointer-events: auto;
+    }
+
+    .brand-mark {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 4px;
+      color: var(--accent-pink);
+      font-weight: 700;
+      font-style: italic;
+      font-size: 1.55rem;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+
+    .icon-hit {
+      min-width: var(--touch-min);
+      min-height: var(--touch-min);
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      padding: 4px;
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .icon-hit:active {
+      transform: scale(0.9);
+    }
+
+    .custom-icon-slot {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .custom-icon {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+    }
+
+    .custom-icon.is-loaded {
+      display: block;
+    }
+
+    .custom-icon.is-loaded + .icon-fallback {
+      display: none;
+    }
+
+    .action-rail {
+      position: absolute;
+      right: calc(var(--safe-right) + 8px);
+      bottom: calc(var(--safe-bottom) + 28px);
+      width: var(--rail-width);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      z-index: 25;
+      pointer-events: auto;
+    }
+
+    .rail-count {
+      margin-top: 3px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent-pink);
+      letter-spacing: 0.01em;
+      line-height: 1.1;
+    }
+
+    .heart-active .icon-fallback {
+      fill: var(--accent-pink) !important;
+      transform: scale(1.12);
+      filter: drop-shadow(0 0 12px var(--accent-pink-glow));
+    }
+
+    .bottom-meta {
+      position: absolute;
+      left: calc(var(--safe-left) + 16px);
+      right: calc(var(--safe-right) + var(--rail-width) + 18px);
+      bottom: calc(var(--safe-bottom) + 26px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 25;
+      pointer-events: none;
+    }
+
+    .creator-row {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      pointer-events: auto;
+      min-height: var(--touch-min);
+    }
+
+    .avatar-ring {
+      width: 46px;
+      height: 46px;
+      border-radius: 9999px;
+      border: 2px solid var(--accent-pink);
+      background: rgba(15, 10, 20, 0.55);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .creator-handle {
+      font-size: 1.05rem;
+      font-weight: 500;
+      color: #ffffff;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .admirar-btn {
+      min-height: 36px;
+      padding: 6px 16px;
+      border-radius: 9999px;
+      border: 1.5px solid var(--accent-pink);
+      background: rgba(16, 10, 20, 0.36);
+      backdrop-filter: blur(6px);
+      color: var(--accent-pink);
+      font-size: 0.95rem;
+      font-weight: 500;
+      line-height: 1.1;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+      flex-shrink: 0;
+    }
+
+    .admirar-btn:active {
+      transform: scale(0.94);
+    }
+
+    .admirar-btn.is-admiring {
+      background: var(--accent-pink);
+      color: #ffffff;
+      box-shadow: 0 4px 18px var(--accent-pink-glow);
+    }
+
+    .reel-progress-track {
+      position: absolute;
+      bottom: calc(var(--safe-bottom) + 4px);
+      left: calc(var(--safe-left) + 16px);
+      right: calc(var(--safe-right) + 16px);
+      height: 2.5px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.2);
+      overflow: hidden;
+      z-index: 26;
+      pointer-events: none;
+    }
+
+    .reel-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-pink);
+      border-radius: 9999px;
+      transition: width 0.08s linear;
+    }
+
+    @keyframes doubleTapPop {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.55) rotate(-8deg);
+      }
+      28% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.12) rotate(4deg);
+      }
+      75% {
+        opacity: 0.95;
+        transform: translate(-50%, -62%) scale(1) rotate(0deg);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -82%) scale(0.85) rotate(0deg);
+      }
+    }
+
+    .double-tap-heart {
+      position: absolute;
+      top: 48%;
+      left: 50%;
+      z-index: 30;
+      pointer-events: none;
+      animation: doubleTapPop 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      filter: drop-shadow(0 8px 24px rgba(255, 42, 120, 0.65));
+    }
+
+    .inspector-active .safe-zone-overlay {
+      opacity: 1 !important;
+    }
+
+    .inspector-active .hit-box-outline {
+      outline: 1px dashed rgba(56, 189, 248, 0.85);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .safe-zone-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .safe-band-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: max(var(--safe-top), 24px);
+      background: rgba(250, 204, 21, 0.18);
+      border-bottom: 1px dashed rgba(250, 204, 21, 0.7);
+    }
+
+    .safe-band-bottom {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: max(var(--safe-bottom), 24px);
+      background: rgba(250, 204, 21, 0.18);
+      border-top: 1px dashed rgba(250, 204, 21, 0.7);
+    }
+
+    .safe-rail-guide {
+      position: absolute;
+      top: calc(var(--safe-top) + var(--header-height) + 14px);
+      right: calc(var(--safe-right) + 8px);
+      bottom: calc(var(--safe-bottom) + 28px);
+      width: var(--rail-width);
+      border: 1px dashed rgba(168, 85, 247, 0.75);
+      background: rgba(168, 85, 247, 0.08);
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="desktop-stage">
+    <main id="reelDevice" class="reel-device" aria-label="Feed de Reels de brvshli">
+      <div class="safe-zone-overlay" aria-hidden="true">
+        <div class="safe-band-top"></div>
+        <div class="safe-band-bottom"></div>
+        <div class="safe-rail-guide"></div>
+      </div>
+
+      <div class="scrim-top" aria-hidden="true"></div>
+      <div class="scrim-bottom" aria-hidden="true"></div>
+
+      <header class="reel-header">
+        <button
+          id="brandBtn"
+          type="button"
+          class="brand-mark chrome-shadow hit-box-outline"
+          title="Ir al inicio del feed"
+        >
+          <span>brvshli</span>
+          <span class="custom-icon-slot w-5 h-5" data-icon-key="sparkle">
+            <img class="custom-icon" alt="" />
+            <svg class="icon-fallback w-5 h-5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2L14.3 9.7L22 12L14.3 14.3L12 22L9.7 14.3L2 12L9.7 9.7L12 2Z" />
+            </svg>
+          </span>
+        </button>
+
+        <div class="interactive-group">
+          <button
+            id="searchBtn"
+            type="button"
+            class="icon-hit chrome-shadow hit-box-outline"
+            aria-label="Buscar en brvshli"
+          >
+            <span class="custom-icon-slot w-7 h-7" data-icon-key="search">
+              <img class="custom-icon" alt="" />
+              <svg
+                class="icon-fallback w-7 h-7 stroke-current text-brvshli-pink"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke-width="2.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20L16.2 16.2" />
+              </svg>
+            </span>
+          </button>
+
+          <button
+            id="cameraBtn"
+            type="button"
+            class="icon-hit chrome-shadow hit-box-outline"
+            aria-label="Subir video como post y reel"
+          >
+            <span class="custom-icon-slot w-7 h-7" data-icon-key="camera">
+              <img class="custom-icon" alt="" />
+              <svg
+                class="icon-fallback w-7 h-7 stroke-current text-brvshli-pink"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4.5 7.5A2.5 2.5 0 0 1 7 5h1.2l1.1-1.7h5.4L15.8 5H17a2.5 2.5 0 0 1 2.5 2.5v9A2.5 2.5 0 0 1 17 19H7a2.5 2.5 0 0 1-2.5-2.5v-9z" />
+                <circle cx="12" cy="12" r="3.4" />
+              </svg>
+            </span>
+          </button>
+        </div>
+      </header>
+
+      <section
+        id="reelViewport"
+        class="reel-viewport"
+        role="region"
+        aria-roledescription="carrusel"
+        aria-label="Reproductor de reels"
+      ></section>
+
+      <aside class="action-rail chrome-shadow" aria-label="Acciones del reel">
+        <button
+          id="likeBtn"
+          type="button"
+          class="icon-hit hit-box-outline"
+          aria-pressed="false"
+          aria-label="Me gusta"
+        >
+          <span class="custom-icon-slot w-9 h-9" data-icon-key="heart">
+            <img class="custom-icon" alt="" />
+            <svg
+              class="icon-fallback w-9 h-9 stroke-current text-brvshli-pink transition-transform duration-200"
+              viewBox="0 0 36 36"
+              fill="none"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M15.2 9.2C14.3 6.8 11.4 5.5 9.1 6.7C6.8 7.9 6.2 10.8 7.8 12.8" />
+              <path d="M18.6 8.4L19.6 4.8M21.2 9.4L24.2 6.6" />
+              <path
+                d="M17.2 10.4C21.8 9.2 26.8 12.4 27.2 17.8C27.6 23.4 22.8 28.4 17.5 31.2C12.8 28.6 9.2 24.4 9.5 19.2C9.7 15.2 12.6 11.6 17.2 10.4Z"
+              />
+              <path d="M14.2 16.5C15.8 18.8 16.2 21.8 15.4 24.8" />
+              <path d="M19.8 15.2C21.4 17.4 22.2 20.2 21.8 23.2" />
+            </svg>
+          </span>
+          <span id="likeCount" class="rail-count text-scrim">0</span>
+        </button>
+
+        <button
+          id="commentBtn"
+          type="button"
+          class="icon-hit hit-box-outline"
+          aria-label="Comentarios"
+        >
+          <span class="custom-icon-slot w-8 h-8" data-icon-key="comment">
+            <img class="custom-icon" alt="" />
+            <svg
+              class="icon-fallback w-8 h-8 stroke-current text-brvshli-pink"
+              viewBox="0 0 28 28"
+              fill="none"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M14 4.5C8.2 4.5 3.8 8.3 3.8 13.1C3.8 15.6 5 17.8 7 19.4L6.2 23.4L10.3 21.3C11.5 21.6 12.7 21.8 14 21.8C19.8 21.8 24.2 18 24.2 13.1C24.2 8.3 19.8 4.5 14 4.5Z"
+              />
+            </svg>
+          </span>
+          <span id="commentCount" class="rail-count text-scrim">0</span>
+        </button>
+
+        <button
+          id="shareBtn"
+          type="button"
+          class="icon-hit hit-box-outline"
+          aria-label="Compartir reel"
+        >
+          <span class="custom-icon-slot w-8 h-8" data-icon-key="share">
+            <img class="custom-icon" alt="" />
+            <svg
+              class="icon-fallback w-8 h-8 stroke-current text-brvshli-pink"
+              viewBox="0 0 28 28"
+              fill="none"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M15.5 6.5L23.5 13.5L15.5 20.5V16.2C10.8 16.2 7.2 18 4.8 21.5C5.5 15.8 9.2 11.5 15.5 10.8V6.5Z" />
+            </svg>
+          </span>
+          <span id="shareCount" class="rail-count text-scrim">0</span>
+        </button>
+
+        <button
+          id="moreBtn"
+          type="button"
+          class="icon-hit hit-box-outline"
+          aria-label="Más opciones"
+        >
+          <span class="custom-icon-slot w-7 h-7" data-icon-key="more">
+            <img class="custom-icon" alt="" />
+            <span class="icon-fallback flex flex-col items-center justify-center gap-1.5" aria-hidden="true">
+              <span class="w-1.5 h-1.5 rounded-full bg-brvshli-pink"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-brvshli-pink"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-brvshli-pink"></span>
+            </span>
+          </span>
+        </button>
+      </aside>
+
+      <div class="bottom-meta chrome-shadow">
+        <div class="creator-row">
+          <div id="avatarBox" class="avatar-ring hit-box-outline">
+            <span class="custom-icon-slot w-7 h-7" data-icon-key="avatarFlame">
+              <img class="custom-icon" alt="" />
+              <svg
+                class="icon-fallback w-7 h-7 fill-current text-brvshli-pink"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  d="M13.5 2.5C13.7 6.1 11.4 8.4 9.5 10.4C7.7 12.3 6.5 14.1 6.5 16.5C6.5 19.8 9.1 22 12.3 22C15.8 22 18.5 19.3 18.5 15.7C18.5 12.6 16.7 10.2 15.2 8.2C14.3 7 13.7 5.2 13.5 2.5Z"
+                />
+              </svg>
+            </span>
+          </div>
+
+          <span id="creatorHandle" class="creator-handle text-scrim">brvshli</span>
+
+          <button
+            id="admirarBtn"
+            type="button"
+            class="admirar-btn hit-box-outline"
+            aria-pressed="false"
+          >
+            Admirar
+          </button>
+        </div>
+
+        <div id="captionBlock" class="space-y-1 pr-2">
+          <p id="reelCaption" class="text-xs sm:text-[13px] text-white/90 text-scrim leading-snug line-clamp-2"></p>
+          <p id="reelAudio" class="text-[11px] text-white/70 text-scrim flex items-center gap-1.5 truncate">
+            <span>♪</span>
+            <span class="truncate">Video original — brvshli</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="reel-progress-track" aria-hidden="true">
+        <div id="progressFill" class="reel-progress-fill"></div>
+      </div>
+
+      <div
+        id="toastBanner"
+        role="status"
+        aria-live="polite"
+        class="pointer-events-none absolute top-[calc(var(--safe-top)+72px)] left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-black/75 border border-brvshli-pink/40 text-xs font-medium text-white backdrop-blur-md opacity-0 transition-opacity duration-200 whitespace-nowrap"
+      ></div>
+
+      <div
+        id="commentsDrawer"
+        class="fixed inset-0 z-40 hidden flex-col justify-end bg-black/55 backdrop-blur-[2px]"
+      >
+        <div
+          class="w-full max-w-[440px] mx-auto max-h-[68%] bg-[#15101b] border-t border-white/10 rounded-t-3xl flex flex-col overflow-hidden pb-[var(--safe-bottom)]"
+        >
+          <div class="flex items-center justify-between px-5 py-3.5 border-b border-white/10">
+            <span id="drawerTitle" class="text-sm font-semibold text-white">Comentarios</span>
+            <button
+              id="closeCommentsBtn"
+              type="button"
+              class="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center text-white/70 hover:text-white text-lg"
+              aria-label="Cerrar comentarios"
+            >
+              ✕
+            </button>
+          </div>
+          <div id="commentsList" class="flex-1 overflow-y-auto px-5 py-3 space-y-3.5 text-sm"></div>
+          <form id="commentForm" class="flex items-center gap-2 px-4 py-3 border-t border-white/10 bg-[#100c15]">
+            <input
+              id="commentInput"
+              type="text"
+              placeholder="Añade un comentario..."
+              class="flex-1 bg-white/10 text-white placeholder-white/40 text-sm rounded-full px-4 py-2.5 outline-none focus:ring-1 focus:ring-brvshli-pink"
+            />
+            <button
+              type="submit"
+              class="px-4 py-2.5 rounded-full bg-brvshli-pink text-white text-xs font-semibold hover:bg-brvshli-pinkBright transition"
+            >
+              Enviar
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div
+        id="actionSheet"
+        class="fixed inset-0 z-40 hidden flex-col justify-end bg-black/55 backdrop-blur-[2px]"
+      >
+        <div
+          class="w-full max-w-[440px] mx-auto bg-[#15101b] border-t border-white/10 rounded-t-3xl p-4 pb-[calc(var(--safe-bottom)+16px)] space-y-2"
+        >
+          <button
+            type="button"
+            data-sheet-action="copy"
+            class="w-full min-h-[46px] px-4 rounded-2xl bg-white/5 hover:bg-white/10 text-left text-sm font-medium text-white flex items-center justify-between"
+          >
+            <span>Copiar enlace del reel</span>
+            <span class="text-brvshli-pink text-xs">Enlace</span>
+          </button>
+          <button
+            type="button"
+            data-sheet-action="not-interested"
+            class="w-full min-h-[46px] px-4 rounded-2xl bg-white/5 hover:bg-white/10 text-left text-sm font-medium text-white flex items-center justify-between"
+          >
+            <span>No me interesa</span>
+            <span class="text-white/50 text-xs">Feed</span>
+          </button>
+          <button
+            type="button"
+            data-sheet-action="report"
+            class="w-full min-h-[46px] px-4 rounded-2xl bg-brvshli-pink/15 hover:bg-brvshli-pink/25 text-left text-sm font-medium text-brvshli-pink flex items-center justify-between"
+          >
+            <span>Reportar contenido</span>
+            <span class="text-xs">Seguridad</span>
+          </button>
+          <button
+            id="closeSheetBtn"
+            type="button"
+            class="w-full min-h-[46px] mt-1 rounded-2xl bg-white/10 text-center text-sm font-semibold text-white"
+          >
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <div class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
+      <div
+        id="inspectorPanel"
+        class="hidden w-72 rounded-2xl bg-[#14101a]/95 border border-white/15 backdrop-blur-xl p-3.5 shadow-2xl text-xs space-y-3"
+      >
+        <div class="flex items-center justify-between border-b border-white/10 pb-2">
+          <span class="font-semibold text-white">Inspector brvshli</span>
+          <span id="reelCounterBadge" class="px-2 py-0.5 rounded-full bg-brvshli-pink/20 text-brvshli-pink font-semibold">
+            0 / 0
+          </span>
+        </div>
+
+        <div class="space-y-1.5">
+          <button
+            id="toggleGuidesBtn"
+            type="button"
+            class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white"
+          >
+            <span>Guías Safe-Area y Hit-Box</span>
+            <span id="guidesStatus" class="text-white/50 font-medium">OFF</span>
+          </button>
+
+          <button
+            id="toggleCaptionBtn"
+            type="button"
+            class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white"
+          >
+            <span>Mostrar pie y audio</span>
+            <span id="captionStatus" class="text-brvshli-pink font-medium">ON</span>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between pt-1 border-t border-white/10 gap-2">
+          <button
+            id="prevReelBtn"
+            type="button"
+            class="flex-1 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-medium"
+          >
+            ↑ Anterior
+          </button>
+          <button
+            id="nextReelBtn"
+            type="button"
+            class="flex-1 py-1.5 rounded-xl bg-brvshli-pink text-white font-medium"
+          >
+            Siguiente ↓
+          </button>
+        </div>
+
+        <p class="text-[10px] text-white/50 leading-relaxed">
+          Conecta tus PNG transparentes en <code class="text-brvshli-pink">CUSTOM_ICON_URLS</code> dentro de <code class="text-white/75">js/reels.js</code>.
+        </p>
+      </div>
+
+      <button
+        id="inspectorToggleBtn"
+        type="button"
+        class="px-3.5 py-2 rounded-full bg-[#181220]/90 hover:bg-[#22192e] border border-white/15 text-xs font-medium text-white/90 shadow-lg backdrop-blur-md flex items-center gap-2"
+      >
+        <span class="w-2 h-2 rounded-full bg-brvshli-pink"></span>
+        <span>Inspector</span>
+      </button>
+    </div>
+  </div>
+
+  <input id="reelFileInput" type="file" accept="video/*" class="hidden" />
+  <script src="js/reels.js" defer></script>
+</body>
+</html>

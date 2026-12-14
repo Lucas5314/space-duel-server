@@ -9,9 +9,58 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style/createplayer.css">
+    <style>
+        html,
+        body {
+            background-color: #FAFFA7;
+            min-height: 100dvh;
+            overflow: hidden;
+        }
+
+        .bg-video-wrap {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            background-color: #FAFFA7;
+            pointer-events: none;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .bg-video {
+            width: 100%;
+            height: 100%;
+            max-width: 100vw;
+            max-height: 100dvh;
+            object-fit: contain;
+            display: block;
+        }
+
+        .bg-video-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            background: rgba(250, 255, 167, 0.14);
+            pointer-events: none;
+        }
+
+        .center-wrap {
+            position: relative;
+            z-index: 2;
+        }
+    </style>
 </head>
 
 <body>
+    <div class="bg-video-wrap" aria-hidden="true">
+        <video class="bg-video" autoplay loop muted playsinline preload="auto">
+            <source src="assets/createplayer-bg.mp4" type="video/mp4">
+        </video>
+    </div>
+    <div class="bg-video-overlay" aria-hidden="true"></div>
+
     <main class="center-wrap">
         <div class="box">
             <h1 class="title">Crea una cuenta</h1>

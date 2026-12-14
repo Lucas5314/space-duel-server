@@ -3,19 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Conocer personas - Laugh Battles</title>
+    <title>Conocer personas - Brvshli</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style/conocer.css">
 </head>
 <body>
     <div id="discoverApp">
         <header id="discoverHeader">
-            <h1 id="discoverTitle">Conocer personas</h1>
+            <h1 id="discoverTitle">
+                <img src="assets/titulo.png" alt="Brvshli" class="discover-logo" onerror="this.style.display='none'">
+                <span class="sr-only">Conocer personas</span>
+            </h1>
             <span id="discoverStatus">Cargando...</span>
         </header>
 
         <main id="cardsGrid" role="list"></main>
 
         <footer id="bottomNav" role="navigation" aria-label="Navegación principal">
+            <a href="reels.html" class="nav-item" aria-label="Reels">
+                <span class="nav-icon" aria-hidden="true">
+                    <img src="assets/reels-icon.png" alt="" class="nav-png-icon" onerror="this.style.display='none'">
+                </span>
+                <span class="nav-label">Reels</span>
+            </a>
             <a href="videollamada.html" class="nav-item" aria-label="Videochat">
                 <span class="nav-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></svg>

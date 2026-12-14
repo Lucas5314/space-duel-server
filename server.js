@@ -659,6 +659,400 @@ app.delete("/api/media/:mediaId", async (req, res) => {
 });
 
 // ======================================
+// REELS DESDE POSTS DE VIDEO DE USUARIOS (public.user_media)
+// ======================================
+
+app.get("/api/reels", async (req, res) => {
+    const viewerId = Number(req.query.viewerId);
+    const hasViewer = Number.isInteger(viewerId) && viewerId > 0;
+    const beforeId = Number(req.query.beforeId);
+    const hasBeforeId = Number.isInteger(beforeId) && beforeId > 0;
+    const rawLimit = Number(req.query.limit);
+    const limit = Number.isInteger(rawLimit)
+        ? Math.min(Math.max(rawLimit, 1), 30)
+        : 10;
+
+    try {
+        const params = [];
+        const whereClauses = [
+            `um.media_type = 'video'`,
+            `COALESCE(um.context_type, 'post') <> 'chat'`,
+            `um.public_url IS NOT NULL AND um.public_url <> ''`
+        ];
+
+        if (hasBeforeId) {
+            params.push(beforeId);
+            whereClauses.push(`um.id < $${params.length}`);
+        }
+
+        let viewerSelect = `
+            FALSE AS liked_by_me,
+            FALSE AS admiring_creator
+        `;
+
+        if (hasViewer) {
+            params.push(viewerId);
+            const vIdx = params.length;
+            viewerSelect = `
+                EXISTS (
+                    SELECT 1 FROM public.reel_likes rl2
+                    WHERE rl2.reel_id = um.id AND rl2.player_id = $${vIdx}
+                ) AS liked_by_me,
+                EXISTS (
+                    SELECT 1 FROM public.user_admirations ua
+                    WHERE ua.admirer_id = $${vIdx} AND ua.target_player_id = um.player_id
+                ) AS admiring_creator
+            `;
+        }
+
+        params.push(limit);
+        const limitIdx = params.length;
+
+        const sql = `
+            SELECT
+                um.id,
+                um.player_id,
+                um.public_url AS video_url,
+                NULL::text AS thumbnail_url,
+                COALESCE(um.caption, '') AS caption,
+                um.context_type,
+                um.created_at,
+                p.username,
+                p.avatar_url,
+                COALESCE(lk.likes_count, 0)::int AS likes_count,
+                COALESCE(cm.comments_count, 0)::int AS comments_count,
+                COALESCE(adm.admirers_count, 0)::int AS admirers_count,
+                ${viewerSelect}
+            FROM public.user_media um
+            JOIN public.players p ON p.id = um.player_id
+            LEFT JOIN (
+                SELECT reel_id, COUNT(*)::int AS likes_count
+                FROM public.reel_likes
+                GROUP BY reel_id
+            ) lk ON lk.reel_id = um.id
+            LEFT JOIN (
+                SELECT reel_id, COUNT(*)::int AS comments_count
+                FROM public.reel_comments
+                GROUP BY reel_id
+            ) cm ON cm.reel_id = um.id
+            LEFT JOIN (
+                SELECT target_player_id, COUNT(*)::int AS admirers_count
+                FROM public.user_admirations
+                GROUP BY target_player_id
+            ) adm ON adm.target_player_id = um.player_id
+            WHERE ${whereClauses.join(" AND ")}
+            ORDER BY um.id DESC
+            LIMIT $${limitIdx}
+        `;
+
+        const result = await db.query(sql, params);
+        const rows = result.rows;
+        const nextCursor = rows.length > 0 ? rows[rows.length - 1].id : null;
+
+        return res.json({
+            success: true,
+            reels: rows,
+            nextCursor,
+            hasMore: rows.length === limit
+        });
+    } catch (error) {
+        console.error("ERROR CARGANDO REELS:", error);
+        return res.status(500).json({
+            success: false,
+            error: "REELS_FEED_ERROR"
+        });
+    }
+});
+
+app.post("/api/reels", upload.single("video"), async (req, res) => {
+    const playerId = Number(req.body?.playerId);
+    const videoFile = req.file || null;
+
+    if (!Number.isInteger(playerId) || playerId <= 0) {
+        return res.status(400).json({ success: false, error: "INVALID_PLAYER_ID" });
+    }
+
+    if (!videoFile) {
+        return res.status(400).json({ success: false, error: "NO_VIDEO_FILE" });
+    }
+
+    const mime = videoFile.mimetype || "";
+    if (!mime.startsWith("video/")) {
+        return res.status(400).json({ success: false, error: "UNSUPPORTED_VIDEO_TYPE" });
+    }
+
+    const caption = typeof req.body?.caption === "string"
+        ? req.body.caption.trim().slice(0, 220)
+        : "";
+
+    try {
+        const playerRes = await db.query(
+            `SELECT id, username, avatar_url FROM public.players WHERE id = $1 LIMIT 1`,
+            [playerId]
+        );
+        if (playerRes.rows.length === 0) {
+            return res.status(404).json({ success: false, error: "PLAYER_NOT_FOUND" });
+        }
+
+        const folder = `users/${playerId}/videos`;
+        const videoUrl = await uploadBufferToSupabase(videoFile, folder, ".mp4");
+        const storagePath = extractStoragePathFromPublicUrl(videoUrl) || `${folder}/${Date.now()}.mp4`;
+
+        const inserted = await db.query(
+            `INSERT INTO public.user_media
+             (player_id, user_id, context_type, media_type, storage_path, public_url, caption)
+             VALUES ($1, $2, 'post', 'video', $3, $4, $5)
+             RETURNING id, player_id, public_url, caption, context_type, created_at`,
+            [playerId, String(playerId), storagePath, videoUrl, caption]
+        );
+
+        const row = inserted.rows[0];
+        const creator = playerRes.rows[0];
+
+        return res.json({
+            success: true,
+            reel: {
+                id: row.id,
+                player_id: row.player_id,
+                video_url: row.public_url,
+                thumbnail_url: null,
+                caption: row.caption || "",
+                context_type: row.context_type,
+                created_at: row.created_at,
+                username: creator.username,
+                avatar_url: creator.avatar_url,
+                likes_count: 0,
+                comments_count: 0,
+                admirers_count: 0,
+                liked_by_me: false,
+                admiring_creator: false
+            }
+        });
+    } catch (error) {
+        console.error("ERROR SUBIENDO REEL:", error);
+        return res.status(500).json({
+            success: false,
+            error: "REEL_UPLOAD_ERROR"
+        });
+    }
+});
+
+app.post("/api/reels/:id/like", async (req, res) => {
+    const reelId = Number(req.params.id);
+    const playerId = Number(req.body?.playerId);
+
+    if (!Number.isInteger(reelId) || reelId <= 0) {
+        return res.status(400).json({ success: false, error: "INVALID_REEL_ID" });
+    }
+    if (!Number.isInteger(playerId) || playerId <= 0) {
+        return res.status(400).json({ success: false, error: "INVALID_PLAYER_ID" });
+    }
+
+    try {
+        const existing = await db.query(
+            `SELECT 1 FROM public.reel_likes WHERE reel_id = $1 AND player_id = $2 LIMIT 1`,
+            [reelId, playerId]
+        );
+
+        let liked = false;
+        if (existing.rows.length > 0) {
+            await db.query(
+                `DELETE FROM public.reel_likes WHERE reel_id = $1 AND player_id = $2`,
+                [reelId, playerId]
+            );
+            liked = false;
+        } else {
+            await db.query(
+                `INSERT INTO public.reel_likes (reel_id, player_id)
+                 VALUES ($1, $2)
+                 ON CONFLICT DO NOTHING`,
+                [reelId, playerId]
+            );
+            liked = true;
+        }
+
+        const countRes = await db.query(
+            `SELECT COUNT(*)::int AS likes_count FROM public.reel_likes WHERE reel_id = $1`,
+            [reelId]
+        );
+
+        return res.json({
+            success: true,
+            reelId,
+            liked,
+            likesCount: countRes.rows[0]?.likes_count ?? 0
+        });
+    } catch (error) {
+        console.error("ERROR EN LIKE DE REEL:", error);
+        return res.status(500).json({
+            success: false,
+            error: "REEL_LIKE_ERROR"
+        });
+    }
+});
+
+app.post("/api/users/:targetId/admirar", async (req, res) => {
+    const targetId = Number(req.params.targetId);
+    const admirerId = Number(req.body?.admirerId || req.body?.playerId);
+
+    if (!Number.isInteger(targetId) || targetId <= 0) {
+        return res.status(400).json({ success: false, error: "INVALID_TARGET_ID" });
+    }
+    if (!Number.isInteger(admirerId) || admirerId <= 0) {
+        return res.status(400).json({ success: false, error: "INVALID_ADMIRER_ID" });
+    }
+    if (targetId === admirerId) {
+        return res.status(400).json({ success: false, error: "CANNOT_ADMIRE_SELF" });
+    }
+
+    try {
+        const existing = await db.query(
+            `SELECT 1 FROM public.user_admirations
+             WHERE admirer_id = $1 AND target_player_id = $2
+             LIMIT 1`,
+            [admirerId, targetId]
+        );
+
+        let admiring = false;
+        if (existing.rows.length > 0) {
+            await db.query(
+                `DELETE FROM public.user_admirations
+                 WHERE admirer_id = $1 AND target_player_id = $2`,
+                [admirerId, targetId]
+            );
+            admiring = false;
+        } else {
+            await db.query(
+                `INSERT INTO public.user_admirations (admirer_id, target_player_id)
+                 VALUES ($1, $2)
+                 ON CONFLICT DO NOTHING`,
+                [admirerId, targetId]
+            );
+            admiring = true;
+        }
+
+        const countRes = await db.query(
+            `SELECT COUNT(*)::int AS admirers_count
+             FROM public.user_admirations
+             WHERE target_player_id = $1`,
+            [targetId]
+        );
+
+        return res.json({
+            success: true,
+            targetId,
+            admiring,
+            admirersCount: countRes.rows[0]?.admirers_count ?? 0
+        });
+    } catch (error) {
+        console.error("ERROR EN ADMIRAR:", error);
+        return res.status(500).json({
+            success: false,
+            error: "ADMIRAR_ERROR"
+        });
+    }
+});
+
+app.get("/api/reels/:id/comments", async (req, res) => {
+    const reelId = Number(req.params.id);
+    if (!Number.isInteger(reelId) || reelId <= 0) {
+        return res.status(400).json({ success: false, error: "INVALID_REEL_ID" });
+    }
+
+    try {
+        const result = await db.query(
+            `SELECT
+                c.id,
+                c.reel_id,
+                c.player_id,
+                c.comment_text,
+                c.created_at,
+                p.username,
+                p.avatar_url
+             FROM public.reel_comments c
+             JOIN public.players p ON p.id = c.player_id
+             WHERE c.reel_id = $1
+             ORDER BY c.created_at ASC, c.id ASC
+             LIMIT 100`,
+            [reelId]
+        );
+
+        return res.json({
+            success: true,
+            comments: result.rows
+        });
+    } catch (error) {
+        console.error("ERROR LISTANDO COMENTARIOS:", error);
+        return res.status(500).json({
+            success: false,
+            error: "COMMENTS_LOAD_ERROR"
+        });
+    }
+});
+
+app.post("/api/reels/:id/comments", async (req, res) => {
+    const reelId = Number(req.params.id);
+    const playerId = Number(req.body?.playerId);
+    const cleanText = typeof req.body?.text === "string"
+        ? req.body.text.trim().slice(0, 400)
+        : "";
+
+    if (!Number.isInteger(reelId) || reelId <= 0) {
+        return res.status(400).json({ success: false, error: "INVALID_REEL_ID" });
+    }
+    if (!Number.isInteger(playerId) || playerId <= 0) {
+        return res.status(400).json({ success: false, error: "INVALID_PLAYER_ID" });
+    }
+    if (!cleanText) {
+        return res.status(400).json({ success: false, error: "EMPTY_COMMENT" });
+    }
+
+    try {
+        const mediaCheck = await db.query(
+            `SELECT id FROM public.user_media WHERE id = $1 LIMIT 1`,
+            [reelId]
+        );
+        if (mediaCheck.rows.length === 0) {
+            return res.status(404).json({ success: false, error: "REEL_NOT_FOUND" });
+        }
+
+        const inserted = await db.query(
+            `INSERT INTO public.reel_comments (reel_id, player_id, comment_text)
+             VALUES ($1, $2, $3)
+             RETURNING id, reel_id, player_id, comment_text, created_at`,
+            [reelId, playerId, cleanText]
+        );
+
+        const userRes = await db.query(
+            `SELECT username, avatar_url FROM public.players WHERE id = $1 LIMIT 1`,
+            [playerId]
+        );
+
+        const countRes = await db.query(
+            `SELECT COUNT(*)::int AS comments_count FROM public.reel_comments WHERE reel_id = $1`,
+            [reelId]
+        );
+
+        const creator = userRes.rows[0] || {};
+        return res.json({
+            success: true,
+            comment: {
+                ...inserted.rows[0],
+                username: creator.username || "Usuario",
+                avatar_url: creator.avatar_url || null
+            },
+            commentsCount: countRes.rows[0]?.comments_count ?? 0
+        });
+    } catch (error) {
+        console.error("ERROR GUARDANDO COMENTARIO:", error);
+        return res.status(500).json({
+            success: false,
+            error: "COMMENT_SAVE_ERROR"
+        });
+    }
+});
+
+// ======================================
 // ELIMINACIÓN DE CUENTA Y DATOS ASOCIADOS
 // ======================================
 
