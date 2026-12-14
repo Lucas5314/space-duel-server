@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const REELS_BUILD_TAG = "v2";
+  const REELS_BUILD_TAG = "v4";
 
   const CUSTOM_ICON_URLS = {
     sparkle: "",
