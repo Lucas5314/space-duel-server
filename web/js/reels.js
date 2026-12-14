@@ -128,11 +128,14 @@
   }
 
   function escapeHtml(s) {
-    return String(s ?? "")
-      .replace(/&/g, "&")
-      .replace(/</g, "<")
-      .replace(/>/g, ">")
-      .replace(/"/g, """);
+    const map = {
+      "\u0026": "\u0026amp;",
+      "\u003c": "\u0026lt;",
+      "\u003e": "\u0026gt;",
+      "\u0022": "\u0026quot;",
+      "\u0027": "\u0026#39;"
+    };
+    return String(s ?? "").replace(/[\u0026\u003c\u003e\u0022\u0027]/g, (ch) => map[ch]);
   }
 
   function showToast(msg) {
