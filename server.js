@@ -1121,6 +1121,474 @@ app.post("/api/account/delete", async (req, res) => {
         return res.status(500).json({ success: false, error: "ACCOUNT_DELETE_ERROR" });
     }
 });
+// ======================================
+// TRIBUS PRIVADAS (SUPABASE POSTGRES + STORAGE)
+// ======================================
+
+async function getTribeMembership(tribeId, playerId) {
+    const res = await db.query(
+        `SELECT role, is_banned
+         FROM public.tribe_members
+         WHERE tribe_id = $1 AND player_id = $2
+         LIMIT 1`,
+        [tribeId, playerId]
+    );
+    return res.rows[0] || null;
+}
+
+// Listar tribus donde pertenece el usuario
+app.get("/api/tribes", async (req, res) => {
+    const playerId = Number(req.query.playerId);
+    if (!Number.isInteger(playerId) || playerId <= 0) {
+        return res.status(400).json({ success: false, error: "INVALID_PLAYER_ID" });
+    }
+
+    try {
+        const result = await db.query(
+            `SELECT
+                t.id,
+                t.name,
+                t.description,
+                t.access_code,
+                t.avatar_url,
+                t.owner_id,
+                t.created_at,
+                tm.role,
+                (
+                    SELECT COUNT(*)::int
+                    FROM public.tribe_members m2
+                    WHERE m2.tribe_id = t.id AND m2.is_banned = FALSE
+                ) AS members_count
+             FROM public.tribes t
+             JOIN public.tribe_members tm
+               ON tm.tribe_id = t.id AND tm.player_id = $1 AND tm.is_banned = FALSE
+             ORDER BY t.id DESC`,
+            [playerId]
+        );
+
+        return res.json({ success: true, tribes: result.rows });
+    } catch (error) {
+        console.error("ERROR LISTANDO TRIBUS:", error);
+        return res.status(500).json({ success: false, error: "TRIBES_LOAD_ERROR" });
+    }
+});
+
+// Crear tribu privada (acepta foto opcional en campo "avatar")
+app.post("/api/tribes", upload.single("avatar"), async (req, res) => {
+    const ownerId = Number(req.body?.playerId);
+    const name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 80) : "";
+    const description = typeof req.body?.description === "string" ? req.body.description.trim().slice(0, 300) : "";
+    const accessCode = typeof req.body?.accessCode === "string"
+        ? req.body.accessCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 24)
+        : "";
+
+    if (!Number.isInteger(ownerId) || ownerId <= 0) {
+        return res.status(400).json({ success: false, error: "INVALID_PLAYER_ID" });
+    }
+    if (!name || accessCode.length < 4) {
+        return res.status(400).json({ success: false, error: "NAME_OR_CODE_INVALID" });
+    }
+
+    try {
+        const ownerRes = await db.query(
+            `SELECT id FROM public.players WHERE id = $1 LIMIT 1`,
+            [ownerId]
+        );
+        if (ownerRes.rows.length === 0) {
+            return res.status(404).json({ success: false, error: "PLAYER_NOT_FOUND" });
+        }
+
+        let avatarUrl = typeof req.body?.avatarUrl === "string" && req.body.avatarUrl.trim()
+            ? req.body.avatarUrl.trim()
+            : null;
+
+        if (req.file) {
+            avatarUrl = await uploadBufferToSupabase(req.file, `tribes/${ownerId}/avatars`, ".jpg");
+        }
+
+        const insertedTribe = await db.query(
+            `INSERT INTO public.tribes (name, description, access_code, avatar_url, owner_id)
+             VALUES ($1, $2, $3, $4, $5)
+             RETURNING *`,
+            [name, description, accessCode, avatarUrl, ownerId]
+        );
+
+        const tribe = insertedTribe.rows[0];
+
+        await db.query(
+            `INSERT INTO public.tribe_members (tribe_id, player_id, role, is_banned)
+             VALUES ($1, $2, 'owner', FALSE)
+             ON CONFLICT (tribe_id, player_id)
+             DO UPDATE SET role = 'owner', is_banned = FALSE`,
+            [tribe.id, ownerId]
+        );
+
+        await db.query(
+            `INSERT INTO public.tribe_posts (tribe_id, player_id, post_type, content)
+             VALUES ($1, $2, 'hilo', $3)`,
+            [tribe.id, ownerId, `¡Bienvenidos a ${tribe.name}! Comparte la clave ${tribe.access_code} solo con personas de confianza.`]
+        );
+
+        return res.json({
+            success: true,
+            tribe: { ...tribe, role: "owner", members_count: 1 }
+        });
+    } catch (error) {
+        if (error?.code === "23505") {
+            return res.status(409).json({ success: false, error: "ACCESS_CODE_TAKEN" });
+        }
+        console.error("ERROR CREANDO TRIBU:", error);
+        return res.status(500).json({ success: false, error: "TRIBE_CREATE_ERROR" });
+    }
+});
+
+// Unirse a una tribu privada usando clave de acceso
+app.post("/api/tribes/join", async (req, res) => {
+    const playerId = Number(req.body?.playerId);
+    const accessCode = typeof req.body?.accessCode === "string"
+        ? req.body.accessCode.trim().toUpperCase()
+        : "";
+
+    if (!Number.isInteger(playerId) || playerId <= 0 || !accessCode) {
+        return res.status(400).json({ success: false, error: "INVALID_JOIN_DATA" });
+    }
+
+    try {
+        const tribeRes = await db.query(
+            `SELECT * FROM public.tribes WHERE UPPER(access_code) = $1 LIMIT 1`,
+            [accessCode]
+        );
+        if (tribeRes.rows.length === 0) {
+            return res.status(404).json({ success: false, error: "TRIBE_NOT_FOUND" });
+        }
+
+        const tribe = tribeRes.rows[0];
+        const existingMember = await getTribeMembership(tribe.id, playerId);
+
+        if (existingMember?.is_banned) {
+            return res.status(403).json({ success: false, error: "BANNED_FROM_TRIBE" });
+        }
+
+        if (!existingMember) {
+            await db.query(
+                `INSERT INTO public.tribe_members (tribe_id, player_id, role, is_banned)
+                 VALUES ($1, $2, 'member', FALSE)`,
+                [tribe.id, playerId]
+            );
+        }
+
+        return res.json({ success: true, tribe });
+    } catch (error) {
+        console.error("ERROR UNIENDOSE A TRIBU:", error);
+        return res.status(500).json({ success: false, error: "TRIBE_JOIN_ERROR" });
+    }
+});
+
+// Obtener posts de una tribu (solo miembros activos)
+app.get("/api/tribes/:id/posts", async (req, res) => {
+    const tribeId = Number(req.params.id);
+    const playerId = Number(req.query.playerId);
+
+    if (!Number.isInteger(tribeId) || tribeId <= 0 || !Number.isInteger(playerId) || playerId <= 0) {
+        return res.status(400).json({ success: false, error: "INVALID_PARAMS" });
+    }
+
+    try {
+        const member = await getTribeMembership(tribeId, playerId);
+        if (!member || member.is_banned) {
+            return res.status(403).json({ success: false, error: "NOT_A_MEMBER" });
+        }
+
+        const result = await db.query(
+            `SELECT
+                tp.id,
+                tp.tribe_id,
+                tp.player_id,
+                tp.post_type,
+                tp.content,
+                tp.media_title,
+                tp.media_url,
+                tp.media_type,
+                tp.poll_options,
+                tp.created_at,
+                p.username,
+                p.avatar_url,
+                tpv.option_index AS my_vote_index
+             FROM public.tribe_posts tp
+             JOIN public.players p ON p.id = tp.player_id
+             LEFT JOIN public.tribe_poll_votes tpv
+               ON tpv.post_id = tp.id AND tpv.player_id = $2
+             WHERE tp.tribe_id = $1
+             ORDER BY tp.id DESC
+             LIMIT 60`,
+            [tribeId, playerId]
+        );
+
+        return res.json({ success: true, posts: result.rows });
+    } catch (error) {
+        console.error("ERROR CARGANDO POSTS DE TRIBU:", error);
+        return res.status(500).json({ success: false, error: "TRIBE_POSTS_ERROR" });
+    }
+});
+
+// Publicar hilo, video/película (archivo o link) o encuesta en la tribu
+app.post("/api/tribes/:id/posts", upload.single("media"), async (req, res) => {
+    const tribeId = Number(req.params.id);
+    const playerId = Number(req.body?.playerId);
+    const postType = ["hilo", "media", "encuesta"].includes(req.body?.postType)
+        ? req.body.postType
+        : "hilo";
+    const content = typeof req.body?.content === "string"
+        ? req.body.content.trim().slice(0, 1000)
+        : "";
+
+    if (!Number.isInteger(tribeId) || tribeId <= 0 || !Number.isInteger(playerId) || playerId <= 0) {
+        return res.status(400).json({ success: false, error: "INVALID_PARAMS" });
+    }
+    if (!content) {
+        return res.status(400).json({ success: false, error: "EMPTY_CONTENT" });
+    }
+
+    try {
+        const member = await getTribeMembership(tribeId, playerId);
+        if (!member || member.is_banned) {
+            return res.status(403).json({ success: false, error: "NOT_A_MEMBER" });
+        }
+
+        let mediaTitle = null;
+        let mediaUrl = null;
+        let mediaType = null;
+        let pollOptions = null;
+
+        if (postType === "media") {
+            mediaTitle = typeof req.body?.mediaTitle === "string"
+                ? req.body.mediaTitle.trim().slice(0, 140)
+                : "Video / Película";
+
+            if (req.file) {
+                const isVideo = (req.file.mimetype || "").startsWith("video/");
+                mediaType = isVideo ? "video" : "image";
+                mediaUrl = await uploadBufferToSupabase(
+                    req.file,
+                    `tribes/${tribeId}/media`,
+                    isVideo ? ".mp4" : ".jpg"
+                );
+            } else if (typeof req.body?.mediaUrl === "string" && req.body.mediaUrl.trim()) {
+                mediaUrl = req.body.mediaUrl.trim().slice(0, 500);
+                mediaType = "link";
+            }
+        } else if (postType === "encuesta") {
+            let rawOptions = req.body?.options;
+            if (typeof rawOptions === "string") {
+                try { rawOptions = JSON.parse(rawOptions); } catch (_) { rawOptions = []; }
+            }
+            if (!Array.isArray(rawOptions) || rawOptions.length < 2) {
+                return res.status(400).json({ success: false, error: "INVALID_POLL_OPTIONS" });
+            }
+            pollOptions = rawOptions.slice(0, 6).map((label) => ({
+                label: String(label || "").trim().slice(0, 80) || "Opción",
+                votes: 0
+            }));
+        }
+
+        const inserted = await db.query(
+            `INSERT INTO public.tribe_posts
+             (tribe_id, player_id, post_type, content, media_title, media_url, media_type, poll_options)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)
+             RETURNING *`,
+            [
+                tribeId,
+                playerId,
+                postType,
+                content,
+                mediaTitle,
+                mediaUrl,
+                mediaType,
+                pollOptions ? JSON.stringify(pollOptions) : null
+            ]
+        );
+
+        const authorRes = await db.query(
+            `SELECT username, avatar_url FROM public.players WHERE id = $1 LIMIT 1`,
+            [playerId]
+        );
+        const author = authorRes.rows[0] || {};
+
+        const post = {
+            ...inserted.rows[0],
+            username: author.username || "Miembro",
+            avatar_url: author.avatar_url || null,
+            my_vote_index: null
+        };
+
+        io.to(`tribe:${tribeId}`).emit("tribe:post:new", post);
+
+        return res.json({ success: true, post });
+    } catch (error) {
+        console.error("ERROR PUBLICANDO EN TRIBU:", error);
+        return res.status(500).json({ success: false, error: "TRIBE_POST_CREATE_ERROR" });
+    }
+});
+
+// Votar en una encuesta de la tribu
+app.post("/api/tribes/:id/posts/:postId/vote", async (req, res) => {
+    const tribeId = Number(req.params.id);
+    const postId = Number(req.params.postId);
+    const playerId = Number(req.body?.playerId);
+    const optionIndex = Number(req.body?.optionIndex);
+
+    if (
+        !Number.isInteger(tribeId) || tribeId <= 0 ||
+        !Number.isInteger(postId) || postId <= 0 ||
+        !Number.isInteger(playerId) || playerId <= 0 ||
+        !Number.isInteger(optionIndex) || optionIndex < 0
+    ) {
+        return res.status(400).json({ success: false, error: "INVALID_VOTE_DATA" });
+    }
+
+    try {
+        const member = await getTribeMembership(tribeId, playerId);
+        if (!member || member.is_banned) {
+            return res.status(403).json({ success: false, error: "NOT_A_MEMBER" });
+        }
+
+        const prevVote = await db.query(
+            `SELECT option_index FROM public.tribe_poll_votes
+             WHERE post_id = $1 AND player_id = $2
+             LIMIT 1`,
+            [postId, playerId]
+        );
+        if (prevVote.rows.length > 0) {
+            return res.status(409).json({ success: false, error: "ALREADY_VOTED" });
+        }
+
+        const postRes = await db.query(
+            `SELECT id, poll_options FROM public.tribe_posts
+             WHERE id = $1 AND tribe_id = $2 AND post_type = 'encuesta'
+             LIMIT 1`,
+            [postId, tribeId]
+        );
+        if (postRes.rows.length === 0) {
+            return res.status(404).json({ success: false, error: "POLL_NOT_FOUND" });
+        }
+
+        const options = Array.isArray(postRes.rows[0].poll_options)
+            ? postRes.rows[0].poll_options
+            : [];
+        if (!options[optionIndex]) {
+            return res.status(400).json({ success: false, error: "INVALID_OPTION_INDEX" });
+        }
+
+        options[optionIndex].votes = Number(options[optionIndex].votes || 0) + 1;
+
+        await db.query(
+            `INSERT INTO public.tribe_poll_votes (post_id, player_id, option_index)
+             VALUES ($1, $2, $3)`,
+            [postId, playerId, optionIndex]
+        );
+
+        const updatedPost = await db.query(
+            `UPDATE public.tribe_posts
+             SET poll_options = $1::jsonb
+             WHERE id = $2
+             RETURNING id, poll_options`,
+            [JSON.stringify(options), postId]
+        );
+
+        io.to(`tribe:${tribeId}`).emit("tribe:poll:update", {
+            postId,
+            poll_options: updatedPost.rows[0].poll_options
+        });
+
+        return res.json({
+            success: true,
+            postId,
+            myVoteIndex: optionIndex,
+            poll_options: updatedPost.rows[0].poll_options
+        });
+    } catch (error) {
+        console.error("ERROR VOTANDO ENCUESTA:", error);
+        return res.status(500).json({ success: false, error: "POLL_VOTE_ERROR" });
+    }
+});
+
+// Listar miembros activos de la tribu
+app.get("/api/tribes/:id/members", async (req, res) => {
+    const tribeId = Number(req.params.id);
+    const playerId = Number(req.query.playerId);
+
+    if (!Number.isInteger(tribeId) || tribeId <= 0 || !Number.isInteger(playerId) || playerId <= 0) {
+        return res.status(400).json({ success: false, error: "INVALID_PARAMS" });
+    }
+
+    try {
+        const member = await getTribeMembership(tribeId, playerId);
+        if (!member || member.is_banned) {
+            return res.status(403).json({ success: false, error: "NOT_A_MEMBER" });
+        }
+
+        const result = await db.query(
+            `SELECT
+                tm.player_id,
+                tm.role,
+                tm.joined_at,
+                p.username,
+                p.avatar_url
+             FROM public.tribe_members tm
+             JOIN public.players p ON p.id = tm.player_id
+             WHERE tm.tribe_id = $1 AND tm.is_banned = FALSE
+             ORDER BY CASE WHEN tm.role = 'owner' THEN 0 ELSE 1 END, tm.joined_at ASC`,
+            [tribeId]
+        );
+
+        return res.json({ success: true, members: result.rows });
+    } catch (error) {
+        console.error("ERROR LISTANDO MIEMBROS:", error);
+        return res.status(500).json({ success: false, error: "TRIBE_MEMBERS_ERROR" });
+    }
+});
+
+// Expulsar miembro (solo el creador / owner)
+app.post("/api/tribes/:id/kick", async (req, res) => {
+    const tribeId = Number(req.params.id);
+    const actorId = Number(req.body?.playerId);
+    const targetPlayerId = Number(req.body?.targetPlayerId);
+
+    if (
+        !Number.isInteger(tribeId) || tribeId <= 0 ||
+        !Number.isInteger(actorId) || actorId <= 0 ||
+        !Number.isInteger(targetPlayerId) || targetPlayerId <= 0
+    ) {
+        return res.status(400).json({ success: false, error: "INVALID_PARAMS" });
+    }
+
+    if (actorId === targetPlayerId) {
+        return res.status(400).json({ success: false, error: "CANNOT_KICK_SELF" });
+    }
+
+    try {
+        const actorMember = await getTribeMembership(tribeId, actorId);
+        if (!actorMember || actorMember.role !== "owner") {
+            return res.status(403).json({ success: false, error: "ONLY_OWNER_CAN_KICK" });
+        }
+
+        await db.query(
+            `UPDATE public.tribe_members
+             SET is_banned = TRUE
+             WHERE tribe_id = $1 AND player_id = $2 AND role <> 'owner'`,
+            [tribeId, targetPlayerId]
+        );
+
+        io.to(`user:${targetPlayerId}`).emit("tribe:kicked", { tribeId });
+        io.to(`tribe:${tribeId}`).emit("tribe:member:kicked", { tribeId, targetPlayerId });
+
+        return res.json({ success: true, targetPlayerId });
+    } catch (error) {
+        console.error("ERROR EXPULSANDO MIEMBRO:", error);
+        return res.status(500).json({ success: false, error: "TRIBE_KICK_ERROR" });
+    }
+});
+
 
 // ======================================
 // SOCKET.IO - MATCHMAKING, SALAS, CHAT DIRECTO Y GLOBAL
