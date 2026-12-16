@@ -4,6 +4,10 @@ const DEFAULT_AVATAR = "data:image/svg+xml;utf8," + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 140 140"><rect width="140" height="140" fill="#232834"/><circle cx="70" cy="52" r="24" fill="#6b778d"/><path d="M28 118c4-23 21-35 42-35s38 12 42 35" fill="#6b778d"/></svg>'
 );
 
+const DEFAULT_VIDEO_POSTER = "data:image/svg+xml;utf8," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320"><rect width="320" height="320" fill="#131018"/><circle cx="160" cy="160" r="34" fill="rgba(255,42,120,0.22)" stroke="rgba(255,42,120,0.75)" stroke-width="2"/><polygon points="150,144 150,176 177,160" fill="#ff2a78"/></svg>'
+);
+
 const backBtn = document.getElementById("backBtn");
 const headerTitle = document.getElementById("headerTitle");
 const avatarEl = document.getElementById("profileAvatar");
@@ -39,7 +43,7 @@ function getCurrentPlayer() {
 
 function resolveMediaUrl(rawUrl) {
     if (!rawUrl) return DEFAULT_AVATAR;
-    if (rawUrl.startsWith("http") || rawUrl.startsWith("data:")) return rawUrl;
+    if (rawUrl.startsWith("http") || rawUrl.startsWith("data:") || rawUrl.startsWith("blob:")) return rawUrl;
     return `${SERVER_URL}${rawUrl}`;
 }
 
@@ -57,6 +61,76 @@ const myPlayer = getCurrentPlayer();
 const myPlayerId = myPlayer?.id ? String(myPlayer.id) : null;
 const isMe = Boolean(myPlayerId) && (isOwnMode || (paramUserId && String(paramUserId) === myPlayerId));
 const targetUserId = isMe ? myPlayerId : (paramUserId || (activeProfile && String(activeProfile.id)));
+
+function generarMiniaturaDesdeArchivo(file) {
+    return new Promise((resolve) => {
+        if (!file) return resolve(null);
+        const url = URL.createObjectURL(file);
+        const vid = document.createElement("video");
+        vid.preload = "metadata";
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.src = url;
+
+        let settled = false;
+        const done = (val) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            try {
+                URL.revokeObjectURL(url);
+            } catch (_) {}
+            resolve(val);
+        };
+
+        const timer = setTimeout(() => done(null), 4000);
+
+        vid.onerror = () => done(null);
+
+        vid.onloadedmetadata = () => {
+            const destino = Number.isFinite(vid.duration) && vid.duration > 0
+                ? Math.min(0.5, vid.duration * 0.1)
+                : 0;
+            try {
+                vid.currentTime = destino;
+            } catch (_) {
+                done(null);
+            }
+        };
+
+        vid.onseeked = () => {
+            try {
+                const canvas = document.createElement("canvas");
+                canvas.width = vid.videoWidth || 320;
+                canvas.height = vid.videoHeight || 320;
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+                done(canvas.toDataURL("image/jpeg", 0.72));
+            } catch (_) {
+                done(null);
+            }
+        };
+    });
+}
+
+function guardarMiniaturaPostLocal(itemId, dataUrl) {
+    if (!itemId || !dataUrl) return;
+    try {
+        localStorage.setItem(`brvshli_post_thumb_${itemId}`, dataUrl);
+    } catch (_) {}
+}
+
+function obtenerMiniaturaPost(item) {
+    if (!item) return DEFAULT_VIDEO_POSTER;
+    if (item.thumbnail_url) return resolveMediaUrl(item.thumbnail_url);
+    if (item.id) {
+        try {
+            const cached = localStorage.getItem(`brvshli_post_thumb_${item.id}`);
+            if (cached) return cached;
+        } catch (_) {}
+    }
+    return DEFAULT_VIDEO_POSTER;
+}
 
 // ======================================
 // VISOR EN PANTALLA COMPLETA (LIGHTBOX)
@@ -135,12 +209,15 @@ function openLightbox(item, url) {
     lightboxContent.innerHTML = "";
 
     if (item.media_type === "video") {
+        const posterUrl = obtenerMiniaturaPost(item);
         const vid = document.createElement("video");
         vid.src = url;
+        vid.poster = posterUrl;
         vid.controls = true;
         vid.autoplay = true;
         vid.playsInline = true;
-        vid.style.cssText = "max-width:100%;max-height:85vh;border-radius:10px;background:#000;";
+        vid.setAttribute("webkit-playsinline", "true");
+        vid.style.cssText = "max-width:100%;max-height:85vh;border-radius:10px;background:#0d0a10;";
         lightboxContent.appendChild(vid);
     } else {
         const img = document.createElement("img");
@@ -253,17 +330,65 @@ function renderMediaGrid(items = []) {
             const url = resolveMediaUrl(item.public_url);
             tile.style.position = "relative";
             tile.style.cursor = "pointer";
+            tile.style.background = "#0d0a10";
+            tile.style.overflow = "hidden";
 
             if (item.media_type === "video") {
-                const vid = document.createElement("video");
-                vid.src = url;
-                vid.className = "media-thumb";
-                vid.controls = false;
-                vid.muted = true;
-                vid.playsInline = true;
-                vid.preload = "metadata";
-                vid.style.pointerEvents = "none";
-                tile.appendChild(vid);
+                const thumbImg = document.createElement("img");
+                thumbImg.src = obtenerMiniaturaPost(item);
+                thumbImg.alt = item.caption || "Video";
+                thumbImg.className = "media-thumb";
+                thumbImg.style.cssText = "width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;";
+                thumbImg.onerror = function () {
+                    this.onerror = null;
+                    this.src = DEFAULT_VIDEO_POSTER;
+                };
+                tile.appendChild(thumbImg);
+
+                const badge = document.createElement("span");
+                badge.textContent = "▶";
+                badge.style.cssText = [
+                    "position:absolute",
+                    "bottom:6px",
+                    "left:6px",
+                    "padding:2px 6px",
+                    "border-radius:999px",
+                    "background:rgba(13,10,16,0.72)",
+                    "color:#ffffff",
+                    "font-size:10px",
+                    "line-height:1.2",
+                    "pointer-events:none",
+                    "z-index:3"
+                ].join(";");
+                tile.appendChild(badge);
+
+                const probeVid = document.createElement("video");
+                probeVid.muted = true;
+                probeVid.playsInline = true;
+                probeVid.preload = "metadata";
+                probeVid.style.display = "none";
+                probeVid.src = url;
+
+                probeVid.addEventListener("loadeddata", () => {
+                    try {
+                        if (probeVid.videoWidth && probeVid.videoHeight && !item.thumbnail_url) {
+                            const canvas = document.createElement("canvas");
+                            canvas.width = probeVid.videoWidth;
+                            canvas.height = probeVid.videoHeight;
+                            const ctx = canvas.getContext("2d");
+                            ctx.drawImage(probeVid, 0, 0, canvas.width, canvas.height);
+                            const dataUrl = canvas.toDataURL("image/jpeg", 0.68);
+                            if (dataUrl && dataUrl.startsWith("data:image/")) {
+                                thumbImg.src = dataUrl;
+                                if (item.id) guardarMiniaturaPostLocal(item.id, dataUrl);
+                            }
+                        }
+                    } catch (_) {}
+                    try {
+                        probeVid.removeAttribute("src");
+                        probeVid.load();
+                    } catch (_) {}
+                });
             } else {
                 const img = document.createElement("img");
                 img.src = url;
@@ -315,6 +440,9 @@ function renderMediaGrid(items = []) {
                         });
                         const data = await res.json();
                         if (res.ok && data.success) {
+                            try {
+                                localStorage.removeItem(`brvshli_post_thumb_${item.id}`);
+                            } catch (_) {}
                             await loadUserMedia();
                             if (saveStatus) saveStatus.textContent = "Publicación eliminada";
                         } else if (saveStatus) {
@@ -424,6 +552,9 @@ if (postMediaInput) {
         if (!file) return;
 
         if (saveStatus) saveStatus.textContent = "Publicando...";
+        const isVideo = String(file.type || "").startsWith("video/") || /\.(mp4|mov|webm|m4v|3gp)$/i.test(file.name || "");
+        const thumbDataUrl = isVideo ? await generarMiniaturaDesdeArchivo(file) : null;
+
         const formData = new FormData();
         formData.append("file", file);
         formData.append("contextType", "post");
@@ -436,6 +567,10 @@ if (postMediaInput) {
             const data = await res.json();
             postMediaInput.value = "";
             if (res.ok && data.success) {
+                const createdId = data.media?.id || data.id;
+                if (thumbDataUrl && createdId) {
+                    guardarMiniaturaPostLocal(createdId, thumbDataUrl);
+                }
                 await loadUserMedia();
                 if (saveStatus) saveStatus.textContent = "Publicado";
             } else if (saveStatus) {

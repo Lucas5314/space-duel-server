@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const REELS_BUILD_TAG = "v4";
+  const REELS_BUILD_TAG = "v5";
 
   const CUSTOM_ICON_URLS = {
     sparkle: "",
@@ -160,6 +160,103 @@
     });
   }
 
+  function generarMiniaturaDesdeArchivo(file) {
+    return new Promise((resolve) => {
+      if (!file) return resolve(null);
+      const url = URL.createObjectURL(file);
+      const vid = document.createElement("video");
+      vid.preload = "metadata";
+      vid.muted = true;
+      vid.playsInline = true;
+      vid.src = url;
+
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try {
+          URL.revokeObjectURL(url);
+        } catch (_) {}
+        resolve(val);
+      };
+
+      const timer = setTimeout(() => done(null), 4000);
+
+      vid.onerror = () => done(null);
+
+      vid.onloadedmetadata = () => {
+        const destino = Number.isFinite(vid.duration) && vid.duration > 0
+          ? Math.min(0.5, vid.duration * 0.1)
+          : 0;
+        try {
+          vid.currentTime = destino;
+        } catch (_) {
+          done(null);
+        }
+      };
+
+      vid.onseeked = () => {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = vid.videoWidth || 480;
+          canvas.height = vid.videoHeight || 854;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+          done(canvas.toDataURL("image/jpeg", 0.72));
+        } catch (_) {
+          done(null);
+        }
+      };
+    });
+  }
+
+  function guardarMiniaturaLocal(reelId, dataUrl) {
+    if (!reelId || !dataUrl) return;
+    try {
+      localStorage.setItem(`brvshli_thumb_${reelId}`, dataUrl);
+    } catch (_) {}
+  }
+
+  function obtenerMiniaturaReel(reel) {
+    if (!reel) return "";
+    if (reel.thumbnail_url) return reel.thumbnail_url;
+    if (reel.id) {
+      try {
+        const cached = localStorage.getItem(`brvshli_thumb_${reel.id}`);
+        if (cached) return cached;
+      } catch (_) {}
+    }
+    return reel.avatar_url || "";
+  }
+
+  function capturarMiniaturaEnVivo(videoEl, reel) {
+    if (!videoEl || !reel) return;
+    try {
+      if (!videoEl.videoWidth || !videoEl.videoHeight) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = videoEl.videoWidth;
+      canvas.height = videoEl.videoHeight;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
+      if (dataUrl && dataUrl.startsWith("data:image/")) {
+        reel.thumbnail_url = dataUrl;
+        if (reel.id) guardarMiniaturaLocal(reel.id, dataUrl);
+        const slot = videoEl.closest(".reel-slot");
+        let thumbImg = slot?.querySelector("img.reel-thumb");
+        if (!thumbImg && slot) {
+          thumbImg = document.createElement("img");
+          thumbImg.className = "reel-thumb absolute inset-0 w-full h-full object-cover z-0 pointer-events-none transition-opacity duration-200";
+          slot.prepend(thumbImg);
+        }
+        if (thumbImg) {
+          thumbImg.src = dataUrl;
+        }
+      }
+    } catch (_) {}
+  }
+
   function getActiveReel() {
     return state.reels[state.activeIndex] || null;
   }
@@ -227,7 +324,25 @@
     }
     const yPercent = slotPos * 100;
     const preloadAttr = slotPos === 0 ? "auto" : (slotPos === 1 ? "metadata" : "none");
-    return `<div class="reel-slot" data-slot="${slotPos}" data-reel-index="${index}" style="transform:translate3d(0,${yPercent}%,0);opacity:${slotPos === 0 ? 1 : 0.92};"><video class="reel-video w-full h-full object-cover bg-black" src="${escapeHtml(reel.video_url)}" playsinline webkit-playsinline="true" loop preload="${preloadAttr}"></video></div>`;
+    const thumbUrl = obtenerMiniaturaReel(reel);
+    const thumbHtml = thumbUrl
+      ? `<img src="${escapeHtml(thumbUrl)}" alt="" class="reel-thumb absolute inset-0 w-full h-full object-cover z-0 pointer-events-none transition-opacity duration-200" />`
+      : "";
+
+    return `
+      <div class="reel-slot bg-[#0d0a10]" data-slot="${slotPos}" data-reel-index="${index}" style="transform:translate3d(0,${yPercent}%,0);opacity:${slotPos === 0 ? 1 : 0.92};">
+        ${thumbHtml}
+        <video
+          class="reel-video relative z-10 w-full h-full object-cover bg-transparent opacity-0 transition-opacity duration-200"
+          src="${escapeHtml(reel.video_url)}"
+          playsinline
+          webkit-playsinline="true"
+          muted
+          loop
+          preload="${preloadAttr}"
+        ></video>
+      </div>
+    `;
   }
 
   function renderViewportSlots(instant = false) {
@@ -272,10 +387,37 @@
 
   function playCurrentSlotVideo() {
     pauseAllViewportVideos();
-    const activeVideo = dom.viewport?.querySelector('.reel-slot[data-slot="0"] video.reel-video');
+    const activeSlot = dom.viewport?.querySelector('.reel-slot[data-slot="0"]');
+    const activeVideo = activeSlot?.querySelector("video.reel-video");
+    const activeThumb = activeSlot?.querySelector("img.reel-thumb");
+    const reel = getActiveReel();
     if (!activeVideo) return;
 
+    activeVideo.classList.remove("opacity-100");
+    activeVideo.classList.add("opacity-0");
+    if (activeThumb) activeThumb.style.opacity = "1";
+
     activeVideo.muted = state.muted;
+    activeVideo.playsInline = true;
+    activeVideo.setAttribute("webkit-playsinline", "true");
+
+    const revelarVideo = () => {
+      activeVideo.classList.remove("opacity-0");
+      activeVideo.classList.add("opacity-100");
+      if (activeThumb) activeThumb.style.opacity = "0";
+      if (!reel?.thumbnail_url) {
+        capturarMiniaturaEnVivo(activeVideo, reel);
+      }
+    };
+
+    activeVideo.oncanplay = revelarVideo;
+    activeVideo.onplaying = revelarVideo;
+    activeVideo.onerror = () => {
+      activeVideo.classList.remove("opacity-100");
+      activeVideo.classList.add("opacity-0");
+      if (activeThumb) activeThumb.style.opacity = "1";
+    };
+
     const p = activeVideo.play();
     if (p && typeof p.catch === "function") {
       p.catch(() => {
@@ -651,6 +793,8 @@
     if (!file || !viewerId) return;
 
     showToast("Subiendo video...");
+    const thumbDataUrl = await generarMiniaturaDesdeArchivo(file);
+
     const formData = new FormData();
     formData.append("playerId", String(viewerId));
     formData.append("video", file);
@@ -662,6 +806,12 @@
       });
       const data = await res.json();
       if (!res.ok || !data?.success || !data?.reel) throw new Error("UPLOAD_FAIL");
+
+      if (thumbDataUrl && data.reel?.id) {
+        data.reel.thumbnail_url = thumbDataUrl;
+        guardarMiniaturaLocal(data.reel.id, thumbDataUrl);
+      }
+
       state.reels.unshift(data.reel);
       state.activeIndex = 0;
       renderViewportSlots(true);

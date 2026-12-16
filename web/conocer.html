@@ -16,7 +16,20 @@
                 <img src="assets/titulo.png" alt="Brvshli" class="discover-logo" onerror="this.style.display='none'">
                 <span class="sr-only">Conocer personas</span>
             </h1>
-            <span id="discoverStatus">Cargando...</span>
+            <div class="header-right">
+                <span id="discoverStatus">Cargando...</span>
+                <a href="tribus.html" class="header-trubus-btn" aria-label="Tribus" title="Tribus">
+                    <img
+                        src="assets/tribus.png"
+                        alt="Tribus"
+                        class="header-trubus-icon"
+                        onerror="this.remove(); this.parentElement.classList.add('is-fallback');"
+                    >
+                    <svg class="header-trubus-fallback" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
+                    </svg>
+                </a>
+            </div>
         </header>
 
         <main id="cardsGrid" role="list"></main>
@@ -55,6 +68,51 @@
         </footer>
     </div>
 
+    <script>
+    (function () {
+        const THEME_KEY = "brvshli_conocer_night";
+        let lastTapTime = 0;
+        let lastTapX = 0;
+        let lastTapY = 0;
+
+        function applyTheme(isNight) {
+            document.documentElement.classList.toggle("night-mode", isNight);
+            document.body.classList.toggle("night-mode", isNight);
+        }
+
+        if (localStorage.getItem(THEME_KEY) === "1") {
+            applyTheme(true);
+        }
+
+        function isInteractiveTarget(target) {
+            return Boolean(
+                target && target.closest("a, button, input, select, textarea, .person-card, .nav-item, [role='button']")
+            );
+        }
+
+        document.addEventListener("pointerup", function (e) {
+            if (e.pointerType === "mouse" && e.button !== 0) return;
+            if (isInteractiveTarget(e.target)) {
+                lastTapTime = 0;
+                return;
+            }
+
+            const now = Date.now();
+            const dist = Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY);
+
+            if (now - lastTapTime < 320 && dist < 36) {
+                const nextNight = !document.body.classList.contains("night-mode");
+                applyTheme(nextNight);
+                localStorage.setItem(THEME_KEY, nextNight ? "1" : "0");
+                lastTapTime = 0;
+            } else {
+                lastTapTime = now;
+                lastTapX = e.clientX;
+                lastTapY = e.clientY;
+            }
+        });
+    })();
+    </script>
     <script src="js/conocer.js"></script>
 </body>
 </html>

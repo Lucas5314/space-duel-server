@@ -64,7 +64,7 @@ body {
 /* Encabezado superior limpio con logo PNG 30% más grande sin cambiar de lugar */
 #discoverHeader {
     height: calc(56px + env(safe-area-inset-top));
-    padding: calc(8px + env(safe-area-inset-top)) 4px 6px;
+    padding: calc(8px + env(safe-area-inset-top)) 0 6px 4px;
     background-color: var(--brand-yellow);
     display: flex;
     align-items: center;
@@ -88,6 +88,14 @@ body {
     display: block;
 }
 
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    padding-right: 0;
+}
+
 #discoverStatus {
     font-size: 11px;
     font-weight: 600;
@@ -95,6 +103,43 @@ body {
     background: var(--status-bg);
     padding: 4px 10px;
     border-radius: 999px;
+}
+
+.header-trubus-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 4px 2px 4px 6px;
+    margin-right: 0;
+    color: var(--brand-ink);
+    text-decoration: none;
+    flex-shrink: 0;
+}
+
+.header-trubus-btn:active {
+    transform: scale(0.92);
+    opacity: 0.85;
+}
+
+.header-trubus-icon {
+    height: 28px;
+    width: auto;
+    max-width: 32px;
+    object-fit: contain;
+    display: block;
+}
+
+.header-trubus-fallback {
+    display: none;
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+}
+
+.header-trubus-btn.is-fallback .header-trubus-fallback {
+    display: block;
 }
 
 /* Feed vertical: sin espacio entre tarjetas (gap: 0), recto arriba y curva leve abajo */
@@ -201,33 +246,26 @@ body {
     pointer-events: none;
 }
 
-.person-card::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 28px;
-    height: 28px;
-    background: linear-gradient(135deg, var(--brand-yellow) 50%, transparent 51%);
-    z-index: 2;
-    pointer-events: none;
-}
-
+/* Fuente nativa de UI del dispositivo + @ siempre antes del nombre, sin corte amarillo */
 .person-name {
     position: absolute;
     top: 11px;
-    left: 22px;
+    left: 16px;
     right: 16px;
     z-index: 3;
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 15px;
-    font-weight: 700;
+    font-weight: 400;
     letter-spacing: -0.01em;
     color: #ffffff;
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.person-name::before {
+    content: "@";
 }
 
 .person-bio,
