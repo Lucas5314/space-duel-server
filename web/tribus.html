@@ -462,7 +462,7 @@
   </div>
 </div>
 <script>
-    const BACKEND_URL = "https://space-duel-server-1.onrender.com";
+      const BACKEND_URL = "https://space-duel-server-1.onrender.com";
 
   const API_BASE =
     window.API_BASE ||
@@ -470,29 +470,49 @@
       ? window.location.origin
       : BACKEND_URL);
 
-  let savedPlayer = null;
-  try {
-    savedPlayer = JSON.parse(localStorage.getItem("player") || "null");
-  } catch (e) {
-    savedPlayer = null;
+  function readPlayerSession() {
+    let savedPlayer = null;
+    const rawPlayer = localStorage.getItem("player");
+    try {
+      savedPlayer = rawPlayer ? JSON.parse(rawPlayer) : null;
+    } catch (e) {
+      console.warn("[Tribus] Error parseando localStorage.player:", rawPlayer, e);
+      savedPlayer = null;
+    }
+
+    const playerId = Number(
+      window.currentPlayer?.id ||
+      savedPlayer?.id ||
+      savedPlayer?.playerId ||
+      new URLSearchParams(window.location.search).get("playerId") ||
+      localStorage.getItem("brvshli_player_id") ||
+      localStorage.getItem("playerId") ||
+      0
+    );
+
+    const username =
+      window.currentPlayer?.username ||
+      savedPlayer?.username ||
+      localStorage.getItem("brvshli_username") ||
+      "Tú";
+
+    return {
+      playerId: Number.isInteger(playerId) && playerId > 0 ? playerId : 0,
+      username,
+      savedPlayer
+    };
   }
 
-  const CURRENT_PLAYER_ID = Number(
-    window.currentPlayer?.id ||
-    savedPlayer?.id ||
-    savedPlayer?.playerId ||
-    new URLSearchParams(window.location.search).get("playerId") ||
-    localStorage.getItem("brvshli_player_id") ||
-    localStorage.getItem("playerId") ||
-    0
-  );
+  let sessionState = readPlayerSession();
+  let CURRENT_PLAYER_ID = sessionState.playerId;
+  let CURRENT_USERNAME = sessionState.username;
 
-  const CURRENT_USERNAME =
-    window.currentPlayer?.username ||
-    savedPlayer?.username ||
-    localStorage.getItem("brvshli_username") ||
-    "Tú";
-
+  console.log("[Tribus] Sesión inicial:", {
+    API_BASE,
+    CURRENT_PLAYER_ID,
+    CURRENT_USERNAME,
+    hasPlayer: Boolean(sessionState.savedPlayer)
+  });
 
   const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=150&q=80";
   let selectedAvatarData = DEFAULT_AVATAR;
@@ -516,6 +536,7 @@
     }
 
     tribeSocket.on("tribe:post:new", (post) => {
+      console.log("[Tribus][Socket] tribe:post:new:", post);
       if (Number(post.tribe_id) === Number(activeTribeId)) {
         const exists = activePosts.some((p) => Number(p.id) === Number(post.id));
         if (!exists) {
@@ -526,6 +547,7 @@
     });
 
     tribeSocket.on("tribe:poll:update", ({ postId, poll_options }) => {
+      console.log("[Tribus][Socket] tribe:poll:update:", { postId, poll_options });
       const target = activePosts.find((p) => Number(p.id) === Number(postId));
       if (target) {
         target.poll_options = poll_options;
@@ -534,6 +556,7 @@
     });
 
     tribeSocket.on("tribe:kicked", ({ tribeId }) => {
+      console.warn("[Tribus][Socket] tribe:kicked:", tribeId);
       if (Number(tribeId) === Number(activeTribeId)) {
         alert("Fuiste expulsado de esta tribu.");
         renderLobby();
@@ -543,7 +566,12 @@
   }
 
   function ensurePlayerSession() {
+    sessionState = readPlayerSession();
+    CURRENT_PLAYER_ID = sessionState.playerId;
+    CURRENT_USERNAME = sessionState.username;
+
     if (!Number.isInteger(CURRENT_PLAYER_ID) || CURRENT_PLAYER_ID <= 0) {
+      console.warn("[Tribus] Sin sesión activa:", sessionState);
       document.getElementById("tribesList").innerHTML = `
         <p style="text-align:center; color:var(--text-muted); margin-top:40px;">
           Inicia sesión en Brvshli para crear o unirte a tribus privadas.
@@ -556,16 +584,20 @@
   async function loadTribes() {
     if (!ensurePlayerSession()) return;
 
+    const url = `${API_BASE}/api/tribes?playerId=${CURRENT_PLAYER_ID}`;
+    console.log("[Tribus] GET tribus:", url);
+
     try {
-      const res = await fetch(`${API_BASE}/api/tribes?playerId=${CURRENT_PLAYER_ID}`);
-      const data = await res.json();
+      const res = await fetch(url);
+      const data = await res.json().catch(() => ({}));
+      console.log("[Tribus] Respuesta GET /api/tribes:", res.status, data);
       if (!res.ok || !data.success) {
-        throw new Error(data.error || "TRIBES_LOAD_ERROR");
+        throw new Error(data.error || `TRIBES_LOAD_ERROR_${res.status}`);
       }
       tribes = data.tribes || [];
       renderLobby();
     } catch (err) {
-      console.error("Error cargando tribus:", err);
+      console.error("[Tribus] Error cargando tribus:", err);
       document.getElementById("tribesList").innerHTML = `
         <p style="text-align:center; color:var(--text-muted); margin-top:40px;">
           No se pudieron cargar tus tribus. Reintenta en unos segundos.
@@ -612,6 +644,7 @@
     if (!ensurePlayerSession()) return;
 
     const tribe = tribes.find((t) => Number(t.id) === Number(id));
+    console.log("[Tribus] openTribe:", id, tribe);
     if (!tribe) return;
 
     if (activeTribeId && tribeSocket) {
@@ -637,9 +670,13 @@
   }
 
   async function loadTribePosts(tribeId) {
+    const url = `${API_BASE}/api/tribes/${tribeId}/posts?playerId=${CURRENT_PLAYER_ID}`;
+    console.log("[Tribus] GET posts:", url);
+
     try {
-      const res = await fetch(`${API_BASE}/api/tribes/${tribeId}/posts?playerId=${CURRENT_PLAYER_ID}`);
-      const data = await res.json();
+      const res = await fetch(url);
+      const data = await res.json().catch(() => ({}));
+      console.log("[Tribus] Respuesta GET posts:", res.status, data);
       if (!res.ok || !data.success) {
         if (data.error === "NOT_A_MEMBER") {
           alert("Ya no eres miembro de esta tribu.");
@@ -652,7 +689,7 @@
       activePosts = data.posts || [];
       renderFeed();
     } catch (err) {
-      console.error("Error cargando posts:", err);
+      console.error("[Tribus] Error cargando posts:", err);
       document.getElementById("tribeFeed").innerHTML = `<p style="text-align:center; color:var(--text-muted);">Error al cargar el feed.</p>`;
     }
   }
@@ -775,11 +812,13 @@
         fd.append("options", JSON.stringify(opts));
       }
 
+      console.log("[Tribus] POST /posts:", { tribeId: activeTribeId, postType: currentPostType });
       const res = await fetch(`${API_BASE}/api/tribes/${activeTribeId}/posts`, {
         method: "POST",
         body: fd
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      console.log("[Tribus] Respuesta POST /posts:", res.status, data);
       if (!res.ok || !data.success) {
         throw new Error(data.error || "TRIBE_POST_CREATE_ERROR");
       }
@@ -797,7 +836,7 @@
 
       renderFeed();
     } catch (err) {
-      console.error("Error publicando:", err);
+      console.error("[Tribus] Error publicando:", err);
       alert("No se pudo publicar en la tribu.");
     } finally {
       btn.disabled = false;
@@ -816,7 +855,8 @@
           optionIndex
         })
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      console.log("[Tribus] Respuesta voto:", res.status, data);
       if (!res.ok || !data.success) {
         if (data.error === "ALREADY_VOTED") {
           alert("Ya votaste en esta encuesta.");
@@ -831,7 +871,7 @@
         renderFeed();
       }
     } catch (err) {
-      console.error("Error al votar:", err);
+      console.error("[Tribus] Error al votar:", err);
     }
   }
 
@@ -851,17 +891,32 @@
     let code = "";
     for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
     document.getElementById("newTribeCode").value = code;
+    console.log("[Tribus] Clave generada:", code);
   }
 
   async function createTribe() {
-    if (!ensurePlayerSession()) return;
+    console.log("[Tribus] Click en Crear y Entrar");
+    if (!ensurePlayerSession()) {
+      alert("No se detectó tu sesión activa. Inicia sesión primero.");
+      return;
+    }
 
     const name = document.getElementById("newTribeName").value.trim();
     const desc = document.getElementById("newTribeDesc").value.trim();
     const code = document.getElementById("newTribeCode").value.trim().toUpperCase();
     const avatarFile = document.getElementById("tribeAvatarInput")?.files?.[0];
 
+    console.log("[Tribus] Payload tribu:", {
+      CURRENT_PLAYER_ID,
+      name,
+      desc,
+      code,
+      hasAvatar: Boolean(avatarFile),
+      avatarSize: avatarFile ? avatarFile.size : 0
+    });
+
     if (!name || code.length < 4) {
+      console.warn("[Tribus] Validación fallida: falta nombre o clave < 4");
       alert("Ponle un nombre y una clave de acceso (mínimo 4 caracteres) a tu tribu.");
       return;
     }
@@ -879,15 +934,21 @@
         fd.append("avatar", avatarFile);
       }
 
-      const res = await fetch(`${API_BASE}/api/tribes`, {
+      const endpoint = `${API_BASE}/api/tribes`;
+      console.log("[Tribus] Enviando POST a:", endpoint);
+
+      const res = await fetch(endpoint, {
         method: "POST",
         body: fd
       });
-      const data = await res.json();
+
+      const data = await res.json().catch(() => ({}));
+      console.log("[Tribus] Respuesta POST /api/tribes:", res.status, data);
+
       if (!res.ok || !data.success) {
         alert(data.error === "ACCESS_CODE_TAKEN"
           ? "Esa clave ya está en uso, elige otra o genera una."
-          : "No se pudo crear la tribu.");
+          : `No se pudo crear la tribu (${data.error || res.status}).`);
         return;
       }
 
@@ -898,14 +959,17 @@
 
       closeModal("createModal");
       await loadTribes();
-      openTribe(data.tribe.id);
+      if (data.tribe?.id) {
+        openTribe(data.tribe.id);
+      }
     } catch (err) {
-      console.error("Error creando tribu:", err);
-      alert("Error al crear la tribu.");
+      console.error("[Tribus] Excepción creando tribu:", err);
+      alert(`Error al crear la tribu: ${err.message || err}`);
     } finally {
       btn.disabled = false;
     }
   }
+
 
   async function joinTribeByCode() {
     if (!ensurePlayerSession()) return;
