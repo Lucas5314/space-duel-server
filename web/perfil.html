@@ -11,10 +11,15 @@
         <header id="profileHeader" class="top-hero">
             <div class="hero-left">
                 <div class="hero-top-bar">
-                    <button type="button" id="backBtn" class="back-pill" aria-label="Volver">←</button>
+                    <button type="button" id="backBtn" class="icon-btn" aria-label="Volver">
+                        <img src="assets/back.png" alt="Volver" class="btn-png">
+                    </button>
                     <h1 id="profileName" class="hero-name">Cargando...</h1>
+                    <button type="button" id="editProfilePencilBtn" class="icon-btn" aria-label="Editar perfil" title="Editar perfil">
+                        <img src="assets/pencil.png" alt="Editar" class="btn-png">
+                    </button>
                 </div>
-                <div class="avatar-wrapper">
+                <div class="avatar-wrapper" title="Ver foto de perfil">
                     <img
                         id="profileAvatar"
                         src=""
@@ -32,7 +37,7 @@
 
         <section class="action-strip" aria-label="Acciones de perfil">
             <div class="fans-counter">
-                <span id="headerTitle" class="fans-count">Perfil</span>
+                <span id="fansCountText" class="fans-count">0 admiradores</span>
             </div>
 
             <div class="action-buttons">
@@ -42,10 +47,6 @@
                 </label>
                 <input type="file" id="avatarInput" accept="image/*" class="hidden">
 
-                <label id="addPostLabel" class="strip-action hidden" for="postMediaInput">
-                    <span class="heart-icon" aria-hidden="true">+</span>
-                    <span>Publicar</span>
-                </label>
                 <input type="file" id="postMediaInput" accept="image/*,video/*" class="hidden">
 
                 <button type="button" id="sendMessageBtn" class="strip-action primary-btn hidden">
@@ -65,12 +66,22 @@
 
         <main id="profileContent" class="profile-main">
             <div id="editBioSection" class="edit-section hidden">
+                <label for="editNameInput">Nombre</label>
+                <input
+                    type="text"
+                    id="editNameInput"
+                    maxlength="30"
+                    placeholder="Tu nombre..."
+                >
+
+                <label for="bioInput">Descripción</label>
                 <textarea
                     id="bioInput"
                     rows="3"
                     maxlength="220"
                     placeholder="Escribe una descripción sobre ti..."
                 ></textarea>
+
                 <div class="edit-actions">
                     <button type="button" id="saveProfileBtn" class="primary-btn">Guardar perfil</button>
                     <span id="saveStatus" class="status-msg"></span>
@@ -78,13 +89,24 @@
                 </div>
             </div>
 
-            <div id="mediaGrid" class="media-grid" aria-label="Galería">
-                <div class="media-tile"></div>
-                <div class="media-tile"></div>
-                <div class="media-tile"></div>
-                <div class="media-tile"></div>
+            <div class="grid-stage">
+                <div id="mediaGrid" class="media-grid" aria-label="Galería">
+                    <div class="media-tile"></div>
+                    <div class="media-tile"></div>
+                    <div class="media-tile"></div>
+                    <div class="media-tile"></div>
+                </div>
+
+                <button type="button" id="addMediaFabBtn" class="grid-post-btn" aria-label="Publicar" title="Publicar">
+                    <img src="assets/plus.png" alt="Publicar" class="fab-png">
+                </button>
             </div>
         </main>
+    </div>
+
+    <div id="avatarLightbox" class="avatar-lightbox hidden" onclick="closeAvatarLightbox()">
+        <button type="button" class="avatar-lightbox-close" aria-label="Cerrar" onclick="closeAvatarLightbox()">✕</button>
+        <img id="avatarLightboxImg" class="avatar-lightbox-img" src="" alt="Foto de perfil ampliada" onclick="event.stopPropagation()">
     </div>
 
     <script src="js/perfil.js"></script>

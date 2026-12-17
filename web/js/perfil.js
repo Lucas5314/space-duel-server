@@ -5,19 +5,24 @@ const DEFAULT_AVATAR = "data:image/svg+xml;utf8," + encodeURIComponent(
 );
 
 const DEFAULT_VIDEO_POSTER = "data:image/svg+xml;utf8," + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320"><rect width="320" height="320" fill="#131018"/><circle cx="160" cy="160" r="34" fill="rgba(255,42,120,0.22)" stroke="rgba(255,42,120,0.75)" stroke-width="2"/><polygon points="150,144 150,176 177,160" fill="#ff2a78"/></svg>'
+    '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320"><rect width="320" height="320" fill="#131018"/><circle cx="160" cy="160" r="34" fill="rgba(237,27,82,0.22)" stroke="rgba(237,27,82,0.85)" stroke-width="2"/><polygon points="150,144 150,176 177,160" fill="#ed1b52"/></svg>'
 );
 
 const backBtn = document.getElementById("backBtn");
+const editProfilePencilBtn = document.getElementById("editProfilePencilBtn");
 const headerTitle = document.getElementById("headerTitle");
+const fansCountText = document.getElementById("fansCountText");
+const avatarWrapper = document.querySelector(".avatar-wrapper");
 const avatarEl = document.getElementById("profileAvatar");
 const changePhotoLabel = document.getElementById("changePhotoLabel");
 const avatarInput = document.getElementById("avatarInput");
 const addPostLabel = document.getElementById("addPostLabel");
 const postMediaInput = document.getElementById("postMediaInput");
+const addMediaFabBtn = document.getElementById("addMediaFabBtn");
 const nameEl = document.getElementById("profileName");
 const bioTextEl = document.getElementById("profileBioText");
 const editBioSection = document.getElementById("editBioSection");
+const editNameInput = document.getElementById("editNameInput");
 const bioInput = document.getElementById("bioInput");
 const saveProfileBtn = document.getElementById("saveProfileBtn");
 const saveStatus = document.getElementById("saveStatus");
@@ -27,6 +32,8 @@ const profileMenuWrap = document.getElementById("profileMenuWrap");
 const profileMoreBtn = document.getElementById("profileMoreBtn");
 const profileMoreMenu = document.getElementById("profileMoreMenu");
 const mediaGrid = document.getElementById("mediaGrid");
+const avatarLightbox = document.getElementById("avatarLightbox");
+const avatarLightboxImg = document.getElementById("avatarLightboxImg");
 
 const params = new URLSearchParams(location.search);
 const isOwnMode = params.get("me") === "1";
@@ -61,6 +68,30 @@ const myPlayer = getCurrentPlayer();
 const myPlayerId = myPlayer?.id ? String(myPlayer.id) : null;
 const isMe = Boolean(myPlayerId) && (isOwnMode || (paramUserId && String(paramUserId) === myPlayerId));
 const targetUserId = isMe ? myPlayerId : (paramUserId || (activeProfile && String(activeProfile.id)));
+
+function applyPlatformNameFont() {
+    if (!nameEl) return;
+    const ua = navigator.userAgent || "";
+    const isIOS = /iPad|iPhone|iPod/.test(ua);
+    nameEl.style.fontFamily = isIOS
+        ? '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", sans-serif'
+        : '"Roboto", -apple-system, BlinkMacSystemFont, sans-serif';
+}
+
+function openAvatarLightbox() {
+    const src = avatarEl?.getAttribute("src") || DEFAULT_AVATAR;
+    if (avatarLightbox && avatarLightboxImg) {
+        avatarLightboxImg.src = src;
+        avatarLightbox.classList.remove("hidden");
+    }
+}
+
+function closeAvatarLightbox() {
+    if (avatarLightbox) {
+        avatarLightbox.classList.add("hidden");
+    }
+}
+window.closeAvatarLightbox = closeAvatarLightbox;
 
 function generarMiniaturaDesdeArchivo(file) {
     return new Promise((resolve) => {
@@ -256,10 +287,29 @@ if (avatarEl) {
     });
 }
 
+if (avatarWrapper) {
+    avatarWrapper.addEventListener("click", () => {
+        openAvatarLightbox();
+    });
+}
+
+function formatFansLabel(profile) {
+    const rawCount =
+        profile?.fans_count ??
+        profile?.fansCount ??
+        profile?.followers_count ??
+        profile?.likes_count ??
+        0;
+    const count = Number.isFinite(Number(rawCount)) ? Math.max(0, Number(rawCount)) : 0;
+    return `${count} ${count === 1 ? "admirador" : "admiradores"}`;
+}
+
 function renderProfile(profile) {
     const username = profile?.username || `Jugador ${profile?.id || ""}`.trim();
     const avatar = resolveMediaUrl(profile?.avatar_url || profile?.avatar || profile?.photo_url);
     const bio = typeof profile?.bio === "string" ? profile.bio : "";
+
+    applyPlatformNameFont();
 
     if (avatarEl) {
         avatarEl.style.display = "block";
@@ -269,30 +319,48 @@ function renderProfile(profile) {
     if (nameEl) {
         nameEl.textContent = username || "Jugador";
     }
+    if (headerTitle) {
+        headerTitle.textContent = isMe ? "Mi perfil" : "Perfil";
+    }
+    if (fansCountText) {
+        fansCountText.textContent = formatFansLabel(profile);
+    }
 
     if (isMe) {
-        if (headerTitle) headerTitle.textContent = "Mi perfil";
+        if (editProfilePencilBtn) editProfilePencilBtn.classList.remove("hidden");
         if (changePhotoLabel) changePhotoLabel.classList.remove("hidden");
         if (avatarInput) avatarInput.disabled = false;
         if (addPostLabel) addPostLabel.classList.remove("hidden");
         if (postMediaInput) postMediaInput.disabled = false;
-        if (editBioSection) editBioSection.classList.remove("hidden");
+        if (addMediaFabBtn) addMediaFabBtn.classList.remove("hidden");
+        if (editNameInput) {
+            editNameInput.disabled = false;
+            editNameInput.value = username;
+        }
         if (bioInput) {
             bioInput.disabled = false;
             bioInput.readOnly = false;
             bioInput.value = bio;
         }
         if (saveProfileBtn) saveProfileBtn.disabled = false;
-        if (bioTextEl) bioTextEl.classList.add("hidden");
+        if (bioTextEl) {
+            bioTextEl.classList.remove("hidden");
+            bioTextEl.textContent = bio || "";
+        }
         if (sendMessageBtn) sendMessageBtn.classList.add("hidden");
         if (profileMenuWrap) profileMenuWrap.classList.add("hidden");
     } else {
-        if (headerTitle) headerTitle.textContent = "Perfil";
+        if (editProfilePencilBtn) editProfilePencilBtn.classList.add("hidden");
         if (changePhotoLabel) changePhotoLabel.classList.add("hidden");
         if (avatarInput) avatarInput.disabled = true;
         if (addPostLabel) addPostLabel.classList.add("hidden");
         if (postMediaInput) postMediaInput.disabled = true;
+        if (addMediaFabBtn) addMediaFabBtn.classList.add("hidden");
         if (editBioSection) editBioSection.classList.add("hidden");
+        if (editNameInput) {
+            editNameInput.value = "";
+            editNameInput.disabled = true;
+        }
         if (bioInput) {
             bioInput.value = "";
             bioInput.readOnly = true;
@@ -324,6 +392,9 @@ function renderMediaGrid(items = []) {
     for (let i = 0; i < totalTiles; i++) {
         const tile = document.createElement("div");
         tile.className = "media-tile";
+        tile.style.height = "190px";
+        tile.style.maxHeight = "190px";
+        tile.style.overflow = "hidden";
 
         const item = posts[i];
         if (item && item.public_url) {
@@ -331,14 +402,13 @@ function renderMediaGrid(items = []) {
             tile.style.position = "relative";
             tile.style.cursor = "pointer";
             tile.style.background = "#0d0a10";
-            tile.style.overflow = "hidden";
 
             if (item.media_type === "video") {
                 const thumbImg = document.createElement("img");
                 thumbImg.src = obtenerMiniaturaPost(item);
                 thumbImg.alt = item.caption || "Video";
                 thumbImg.className = "media-thumb";
-                thumbImg.style.cssText = "width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;";
+                thumbImg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:cover;display:block;pointer-events:none;";
                 thumbImg.onerror = function () {
                     this.onerror = null;
                     this.src = DEFAULT_VIDEO_POSTER;
@@ -394,7 +464,7 @@ function renderMediaGrid(items = []) {
                 img.src = url;
                 img.alt = item.caption || "Publicación";
                 img.className = "media-thumb";
-                img.style.pointerEvents = "none";
+                img.style.cssText = "position:absolute;inset:0;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:cover;display:block;pointer-events:none;";
                 img.onerror = function () {
                     this.onerror = null;
                     this.style.display = "none";
@@ -474,6 +544,8 @@ async function loadUserMedia() {
 async function initProfile() {
     if (!targetUserId) {
         if (nameEl) nameEl.textContent = "Usuario no encontrado";
+        if (editProfilePencilBtn) editProfilePencilBtn.classList.add("hidden");
+        if (addMediaFabBtn) addMediaFabBtn.classList.add("hidden");
         if (sendMessageBtn) sendMessageBtn.classList.add("hidden");
         if (editBioSection) editBioSection.classList.add("hidden");
         if (changePhotoLabel) changePhotoLabel.classList.add("hidden");
@@ -499,21 +571,45 @@ async function initProfile() {
             const found = data.users.find((u) => String(u.id) === String(targetUserId));
             if (found) {
                 activeProfile = {
+                    ...found,
                     id: String(found.id),
                     username: found.username || `Jugador ${found.id}`,
                     avatar_url: found.avatar_url || "",
                     bio: found.bio || ""
                 };
                 if (isMe && myPlayer) {
-                    const updatedLocal = { ...myPlayer, avatar_url: found.avatar_url, bio: found.bio };
+                    const updatedLocal = {
+                        ...myPlayer,
+                        username: found.username || myPlayer.username,
+                        avatar_url: found.avatar_url,
+                        bio: found.bio
+                    };
                     localStorage.setItem("player", JSON.stringify(updatedLocal));
+                    renderProfile(updatedLocal);
                 } else {
                     sessionStorage.setItem("lb_selected_profile", JSON.stringify(activeProfile));
+                    renderProfile(activeProfile);
                 }
-                renderProfile(activeProfile);
             }
         }
     } catch (_) {}
+}
+
+if (editProfilePencilBtn) {
+    editProfilePencilBtn.addEventListener("click", () => {
+        if (!isMe || !editBioSection) return;
+        editBioSection.classList.toggle("hidden");
+        if (!editBioSection.classList.contains("hidden") && editNameInput) {
+            editNameInput.focus();
+        }
+    });
+}
+
+if (addMediaFabBtn) {
+    addMediaFabBtn.addEventListener("click", () => {
+        if (!isMe || !postMediaInput) return;
+        postMediaInput.click();
+    });
 }
 
 if (avatarInput) {
@@ -588,12 +684,17 @@ if (saveProfileBtn) {
         if (!isMe || !myPlayerId || !bioInput) return;
         if (saveStatus) saveStatus.textContent = "Guardando...";
 
+        const nextUsername = editNameInput && editNameInput.value.trim()
+            ? editNameInput.value.trim()
+            : (myPlayer?.username || "");
+
         try {
             const res = await fetch(`${SERVER_URL}/api/player/${encodeURIComponent(myPlayerId)}/profile`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     actorId: Number(myPlayerId),
+                    username: nextUsername,
                     bio: bioInput.value
                 })
             });

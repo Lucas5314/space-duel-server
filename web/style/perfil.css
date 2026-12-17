@@ -10,7 +10,7 @@ html, body {
     min-height: 100%;
     background: #141312;
     color: #f4f1ea;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Roboto", sans-serif;
     overflow-x: hidden;
 }
 
@@ -19,6 +19,7 @@ html, body {
 }
 
 .profile-sheet {
+    position: relative;
     width: 100%;
     max-width: 540px;
     min-height: 100dvh;
@@ -28,59 +29,97 @@ html, body {
     flex-direction: column;
 }
 
-/* Parte superior: nombre + avatar a la izquierda, biografía a la derecha */
+/* Parte superior: división inclinada entre nombre + avatar y descripción roja */
 .top-hero {
+    position: relative;
     display: grid;
-    grid-template-columns: 38% 62%;
-    min-height: 210px;
-    background: linear-gradient(135deg, #6f6b64 0%, #4d4a45 100%);
+    grid-template-columns: 42% 58%;
+    min-height: 152px;
+    background: #ed1b52;
     overflow: hidden;
 }
 
 .hero-left {
+    position: relative;
+    z-index: 2;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     background: #8f8980;
+    clip-path: polygon(0 0, 100% 0, 82% 100%, 0 100%);
+    padding-right: 16px;
     overflow: hidden;
 }
 
 .hero-top-bar {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 12px 6px;
+    gap: 6px;
+    padding: 8px 10px 4px;
+    min-width: 0;
 }
 
-.back-pill {
-    background: rgba(0, 0, 0, 0.28);
-    color: #ffffff;
+.back-triangle-btn {
+    background: transparent;
     border: none;
-    border-radius: 999px;
-    width: 30px;
-    height: 30px;
-    font-size: 16px;
-    line-height: 1;
+    padding: 2px;
+    color: #ffffff;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
 }
 
 .hero-name {
     margin: 0;
-    font-size: clamp(1.15rem, 4.5vw, 1.55rem);
-    font-weight: 500;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Roboto", sans-serif;
+    font-size: clamp(1.05rem, 4.2vw, 1.38rem);
+    font-weight: 600;
     color: #ffffff;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    min-width: 0;
+}
+
+.inline-pencil-btn {
+    background: transparent;
+    border: none;
+    padding: 2px;
+    color: #ffffff;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.icon-btn {
+    background: transparent;
+    border: none;
+    padding: 2px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.btn-png {
+    width: 18px;
+    height: 18px;
+    display: block;
+    object-fit: contain;
 }
 
 .avatar-wrapper {
     position: relative;
     width: 100%;
-    height: 155px;
+    height: 100px;
     overflow: hidden;
     flex-shrink: 0;
+    cursor: zoom-in;
 }
 
 .profile-avatar {
@@ -93,37 +132,51 @@ html, body {
 }
 
 .hero-right {
+    position: relative;
+    z-index: 1;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 18px;
-    background: radial-gradient(circle at 30% 25%, #86827c 0%, #5c5852 100%);
+    padding: 12px 18px 12px 24px;
+    margin-left: -10%;
+    background: linear-gradient(145deg, #f32158 0%, #c91243 100%);
+    clip-path: polygon(16% 0, 100% 0, 100% 100%, 0 100%);
     overflow: hidden;
 }
 
 .bio-text {
     margin: 0;
-    font-size: clamp(0.95rem, 3.8vw, 1.15rem);
+    font-size: clamp(0.95rem, 3.8vw, 1.12rem);
     line-height: 1.4;
-    color: #f3efe8;
+    color: #ffffff;
     word-break: break-word;
 }
 
-/* Franja amarilla intermedia */
+/* Franja amarilla más alta con el amarillo del logo */
 .action-strip {
+    position: relative;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 12px;
-    padding: 10px 16px;
-    background: #e2b714;
-    color: #ffffff;
+    min-height: 78px;
+    padding: 18px 16px;
+    background: #f5f7a2;
+    color: #1d1b18;
+}
+
+.fans-counter {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    pointer-events: none;
+    white-space: nowrap;
 }
 
 .fans-count {
     font-size: 1rem;
-    font-weight: 600;
-    color: #ffffff;
+    font-weight: 700;
+    color: #1d1b18;
 }
 
 .action-buttons {
@@ -138,9 +191,9 @@ html, body {
     gap: 6px;
     background: transparent;
     border: none;
-    color: #ffffff;
+    color: #1d1b18;
     font-size: 0.95rem;
-    font-weight: 500;
+    font-weight: 600;
     cursor: pointer;
     padding: 4px 6px;
 }
@@ -148,13 +201,16 @@ html, body {
 .heart-icon {
     font-size: 1rem;
     line-height: 1;
+    color: #ed1b52;
 }
 
 /* Contenido y cuadrícula inferior */
 .profile-main {
+    position: relative;
     flex: 1;
     display: flex;
     flex-direction: column;
+    padding-bottom: 16px;
 }
 
 .edit-section {
@@ -163,10 +219,21 @@ html, body {
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.edit-section label {
+    display: block;
+    font-size: 0.82rem;
+    color: #d6cfc2;
+    margin-bottom: 6px;
+    margin-top: 10px;
+}
+
+.edit-section label:first-child {
+    margin-top: 0;
+}
+
+.edit-section input[type="text"],
 .edit-section textarea {
     width: 100%;
-    resize: vertical;
-    min-height: 70px;
     border-radius: 10px;
     border: 1px solid rgba(255, 255, 255, 0.16);
     background: #171513;
@@ -176,16 +243,22 @@ html, body {
     font-size: 0.95rem;
 }
 
+.edit-section textarea {
+    resize: vertical;
+    min-height: 70px;
+}
+
 .edit-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
-    margin-top: 10px;
+    margin-top: 12px;
 }
 
 .primary-btn {
-    background: #e2b714;
-    color: #18150d;
+    background: #ed1b52;
+    color: #ffffff;
     border: none;
     border-radius: 8px;
     padding: 8px 14px;
@@ -199,31 +272,68 @@ html, body {
     color: #e6dfd3;
 }
 
+.grid-stage {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
 .media-grid {
     flex: 1;
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    grid-auto-rows: minmax(170px, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 190px;
     background: #23211e;
 }
 
 .media-tile {
     position: relative;
     width: 100%;
-    height: 100%;
-    min-height: 170px;
+    height: 190px;
+    max-height: 190px;
+    min-width: 0;
     background: #2c2925;
     border: 1px solid rgba(255, 255, 255, 0.04);
     overflow: hidden;
 }
 
 .media-thumb {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     max-width: 100%;
+    max-height: 100%;
     display: block;
     object-fit: cover;
 }
+
+video.media-thumb {
+    pointer-events: none;
+}
+
+.grid-post-btn {
+    position: absolute;
+    right: 14px;
+    bottom: 14px;
+    z-index: 20;
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.fab-png {
+    width: 46px;
+    height: 46px;
+    display: block;
+    object-fit: contain;
+}
+
 /* Menú de tres puntos (Reportar / Denunciar en rojo) */
 .profile-menu-wrap {
     position: relative;
@@ -232,8 +342,8 @@ html, body {
 }
 
 .strip-more-btn {
-    background: rgba(0, 0, 0, 0.22);
-    color: #ffffff;
+    background: rgba(29, 27, 24, 0.14);
+    color: #1d1b18;
     border: none;
     border-radius: 999px;
     width: 30px;
@@ -311,4 +421,40 @@ html, body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+}
+
+/* Visor ampliado al tocar la foto de perfil */
+.avatar-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(0, 0, 0, 0.88);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.avatar-lightbox-img {
+    max-width: min(92vw, 440px);
+    max-height: 82dvh;
+    width: auto;
+    height: auto;
+    border-radius: 16px;
+    object-fit: contain;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+}
+
+.avatar-lightbox-close {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    border: none;
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    font-size: 20px;
+    cursor: pointer;
 }
