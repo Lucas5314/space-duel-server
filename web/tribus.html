@@ -462,23 +462,37 @@
   </div>
 </div>
 <script>
+    const BACKEND_URL = "https://space-duel-server-1.onrender.com";
+
   const API_BASE =
     window.API_BASE ||
-    (window.location.protocol === "http:" || window.location.protocol === "https:"
+    (window.location.hostname.includes("onrender.com")
       ? window.location.origin
-      : "https://space-duel-server.onrender.com");
+      : BACKEND_URL);
+
+  let savedPlayer = null;
+  try {
+    savedPlayer = JSON.parse(localStorage.getItem("player") || "null");
+  } catch (e) {
+    savedPlayer = null;
+  }
 
   const CURRENT_PLAYER_ID = Number(
     window.currentPlayer?.id ||
+    savedPlayer?.id ||
+    savedPlayer?.playerId ||
     new URLSearchParams(window.location.search).get("playerId") ||
     localStorage.getItem("brvshli_player_id") ||
     localStorage.getItem("playerId") ||
     0
   );
+
   const CURRENT_USERNAME =
     window.currentPlayer?.username ||
+    savedPlayer?.username ||
     localStorage.getItem("brvshli_username") ||
     "Tú";
+
 
   const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=150&q=80";
   let selectedAvatarData = DEFAULT_AVATAR;
