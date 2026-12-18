@@ -627,6 +627,54 @@ app.post("/api/player/:id/media", upload.single("file"), async (req, res) => {
     }
 });
 
+app.post("/api/media/:id/like", async (req, res) => {
+    const mediaId = Number(req.params.id);
+    const playerId = Number(req.body?.playerId);
+
+    if (!Number.isInteger(mediaId) || mediaId <= 0 || !Number.isInteger(playerId) || playerId <= 0) {
+        return res.status(400).json({ success: false, error: "INVALID_MEDIA_LIKE_DATA" });
+    }
+
+    try {
+        const existing = await db.query(
+            `SELECT 1 FROM public.media_likes WHERE media_id = $1 AND player_id = $2 LIMIT 1`,
+            [mediaId, playerId]
+        );
+
+        let liked = false;
+        if (existing.rows.length > 0) {
+            await db.query(
+                `DELETE FROM public.media_likes WHERE media_id = $1 AND player_id = $2`,
+                [mediaId, playerId]
+            );
+            liked = false;
+        } else {
+            await db.query(
+                `INSERT INTO public.media_likes (media_id, player_id)
+                 VALUES ($1, $2)
+                 ON CONFLICT DO NOTHING`,
+                [mediaId, playerId]
+            );
+            liked = true;
+        }
+
+        const countRes = await db.query(
+            `SELECT COUNT(*)::int AS likes_count FROM public.media_likes WHERE media_id = $1`,
+            [mediaId]
+        );
+
+        return res.json({
+            success: true,
+            mediaId,
+            liked,
+            likesCount: countRes.rows[0]?.likes_count ?? 0
+        });
+    } catch (error) {
+        console.error("ERROR EN LIKE DE MEDIA:", error);
+        return res.status(500).json({ success: false, error: "MEDIA_LIKE_ERROR" });
+    }
+});
+
 app.delete("/api/media/:mediaId", async (req, res) => {
     const mediaId = Number(req.params.mediaId);
     const actorId = Number(req.body?.playerId || req.query?.playerId);
@@ -655,6 +703,94 @@ app.delete("/api/media/:mediaId", async (req, res) => {
     } catch (error) {
         console.error("ERROR ELIMINANDO MEDIA:", error);
         return res.status(500).json({ success: false, error: "MEDIA_DELETE_ERROR" });
+    }
+});
+
+// ======================================
+// HILOS Y FEED GENERAL (FOTOS, VIDEOS E HILOS)
+// ======================================
+
+app.post("/api/player/:id/threads", async (req, res) => {
+    const playerId = Number(req.params.id);
+    if (!Number.isInteger(playerId) || playerId <= 0) {
+        return res.status(400).json({ success: false, error: "INVALID_PLAYER_ID" });
+    }
+
+    const rawText = typeof req.body?.caption === "string"
+        ? req.body.caption
+        : (typeof req.body?.content === "string" ? req.body.content : "");
+    const cleanText = rawText.trim().slice(0, 1000);
+
+    if (!cleanText) {
+        return res.status(400).json({ success: false, error: "EMPTY_THREAD" });
+    }
+
+    try {
+        const playerRes = await db.query(
+            `SELECT id, username, avatar_url FROM public.players WHERE id = $1 LIMIT 1`,
+            [playerId]
+        );
+        if (playerRes.rows.length === 0) {
+            return res.status(404).json({ success: false, error: "PLAYER_NOT_FOUND" });
+        }
+
+        const inserted = await db.query(
+            `INSERT INTO public.user_media
+             (player_id, user_id, context_type, media_type, storage_path, public_url, caption)
+             VALUES ($1, $2, 'thread', 'thread', NULL, NULL, $3)
+             RETURNING id, player_id, user_id, context_type, media_type, public_url, caption, created_at`,
+            [playerId, String(playerId), cleanText]
+        );
+
+        const creator = playerRes.rows[0];
+        return res.json({
+            success: true,
+            thread: {
+                ...inserted.rows[0],
+                username: creator.username,
+                avatar_url: creator.avatar_url
+            }
+        });
+    } catch (error) {
+        console.error("ERROR CREANDO HILO:", error);
+        return res.status(500).json({ success: false, error: "THREAD_CREATE_ERROR" });
+    }
+});
+
+app.get("/api/feed", async (req, res) => {
+    const rawLimit = Number(req.query.limit);
+    const limit = Number.isInteger(rawLimit)
+        ? Math.min(Math.max(rawLimit, 1), 60)
+        : 30;
+
+    try {
+        const result = await db.query(
+            `SELECT
+                um.id,
+                um.player_id,
+                um.user_id,
+                COALESCE(um.context_type, 'post') AS context_type,
+                um.media_type,
+                um.public_url,
+                um.caption,
+                um.created_at,
+                p.username,
+                p.avatar_url
+             FROM public.user_media um
+             JOIN public.players p ON p.id = um.player_id
+             WHERE COALESCE(um.context_type, 'post') NOT IN ('chat', 'avatar')
+             ORDER BY um.id DESC
+             LIMIT $1`,
+            [limit]
+        );
+
+        return res.json({
+            success: true,
+            posts: result.rows
+        });
+    } catch (error) {
+        console.error("ERROR CARGANDO FEED:", error);
+        return res.status(500).json({ success: false, error: "FEED_LOAD_ERROR" });
     }
 });
 
@@ -891,6 +1027,45 @@ app.post("/api/reels/:id/like", async (req, res) => {
     }
 });
 
+app.get("/api/users/:id/stats", async (req, res) => {
+    const targetId = Number(req.params.id);
+    const viewerId = Number(req.query.viewerId);
+
+    if (!Number.isInteger(targetId) || targetId <= 0) {
+        return res.status(400).json({ success: false, error: "INVALID_USER_ID" });
+    }
+
+    try {
+        const countRes = await db.query(
+            `SELECT COUNT(*)::int AS admirers_count
+             FROM public.user_admirations
+             WHERE target_player_id = $1`,
+            [targetId]
+        );
+
+        let admiring = false;
+        if (Number.isInteger(viewerId) && viewerId > 0 && viewerId !== targetId) {
+            const admRes = await db.query(
+                `SELECT 1 FROM public.user_admirations
+                 WHERE admirer_id = $1 AND target_player_id = $2
+                 LIMIT 1`,
+                [viewerId, targetId]
+            );
+            admiring = admRes.rows.length > 0;
+        }
+
+        return res.json({
+            success: true,
+            targetId,
+            admirersCount: countRes.rows[0]?.admirers_count ?? 0,
+            admiring
+        });
+    } catch (error) {
+        console.error("ERROR CONSULTANDO STATS DE USUARIO:", error);
+        return res.status(500).json({ success: false, error: "USER_STATS_ERROR" });
+    }
+});
+
 app.post("/api/users/:targetId/admirar", async (req, res) => {
     const targetId = Number(req.params.targetId);
     const admirerId = Number(req.body?.admirerId || req.body?.playerId);
@@ -1121,6 +1296,7 @@ app.post("/api/account/delete", async (req, res) => {
         return res.status(500).json({ success: false, error: "ACCOUNT_DELETE_ERROR" });
     }
 });
+
 // ======================================
 // TRIBUS PRIVADAS (SUPABASE POSTGRES + STORAGE)
 // ======================================
@@ -1135,6 +1311,70 @@ async function getTribeMembership(tribeId, playerId) {
     );
     return res.rows[0] || null;
 }
+
+// Catálogo público de tribus (sin exponer access_code)
+app.get("/api/tribes/discover", async (req, res) => {
+    const viewerId = Number(req.query.playerId || req.query.viewerId);
+    const hasViewer = Number.isInteger(viewerId) && viewerId > 0;
+
+    try {
+        const params = [];
+        let viewerCols = `
+            FALSE AS is_member,
+            NULL::text AS role,
+            FALSE AS is_banned
+        `;
+
+        if (hasViewer) {
+            params.push(viewerId);
+            viewerCols = `
+                EXISTS (
+                    SELECT 1 FROM public.tribe_members tm_me
+                    WHERE tm_me.tribe_id = t.id
+                      AND tm_me.player_id = $1
+                      AND tm_me.is_banned = FALSE
+                ) AS is_member,
+                (
+                    SELECT tm_role.role FROM public.tribe_members tm_role
+                    WHERE tm_role.tribe_id = t.id
+                      AND tm_role.player_id = $1
+                    LIMIT 1
+                ) AS role,
+                EXISTS (
+                    SELECT 1 FROM public.tribe_members tm_ban
+                    WHERE tm_ban.tribe_id = t.id
+                      AND tm_ban.player_id = $1
+                      AND tm_ban.is_banned = TRUE
+                ) AS is_banned
+            `;
+        }
+
+        const result = await db.query(
+            `SELECT
+                t.id,
+                t.name,
+                t.description,
+                t.avatar_url,
+                t.owner_id,
+                t.created_at,
+                (
+                    SELECT COUNT(*)::int
+                    FROM public.tribe_members m2
+                    WHERE m2.tribe_id = t.id AND m2.is_banned = FALSE
+                ) AS members_count,
+                ${viewerCols}
+             FROM public.tribes t
+             ORDER BY t.id DESC
+             LIMIT 100`,
+            params
+        );
+
+        return res.json({ success: true, tribes: result.rows });
+    } catch (error) {
+        console.error("ERROR DESCUBRIENDO TRIBUS:", error);
+        return res.status(500).json({ success: false, error: "TRIBES_DISCOVER_ERROR" });
+    }
+});
 
 // Listar tribus donde pertenece el usuario
 app.get("/api/tribes", async (req, res) => {
@@ -1242,9 +1482,11 @@ app.post("/api/tribes", upload.single("avatar"), async (req, res) => {
     }
 });
 
-// Unirse a una tribu privada usando clave de acceso
+// Unirse a una tribu privada usando clave de acceso (opcionalmente validando tribeId)
 app.post("/api/tribes/join", async (req, res) => {
     const playerId = Number(req.body?.playerId);
+    const tribeId = Number(req.body?.tribeId);
+    const hasTribeId = Number.isInteger(tribeId) && tribeId > 0;
     const accessCode = typeof req.body?.accessCode === "string"
         ? req.body.accessCode.trim().toUpperCase()
         : "";
@@ -1254,10 +1496,15 @@ app.post("/api/tribes/join", async (req, res) => {
     }
 
     try {
-        const tribeRes = await db.query(
-            `SELECT * FROM public.tribes WHERE UPPER(access_code) = $1 LIMIT 1`,
-            [accessCode]
-        );
+        const tribeRes = hasTribeId
+            ? await db.query(
+                `SELECT * FROM public.tribes WHERE id = $1 AND UPPER(access_code) = $2 LIMIT 1`,
+                [tribeId, accessCode]
+            )
+            : await db.query(
+                `SELECT * FROM public.tribes WHERE UPPER(access_code) = $1 LIMIT 1`,
+                [accessCode]
+            );
         if (tribeRes.rows.length === 0) {
             return res.status(404).json({ success: false, error: "TRIBE_NOT_FOUND" });
         }
@@ -1430,6 +1677,58 @@ app.post("/api/tribes/:id/posts", upload.single("media"), async (req, res) => {
     }
 });
 
+// Borrar publicación de una tribu (autor o dueño) + limpiar archivo en Storage
+app.delete("/api/tribes/:id/posts/:postId", async (req, res) => {
+    const tribeId = Number(req.params.id);
+    const postId = Number(req.params.postId);
+    const playerId = Number(req.body?.playerId || req.query?.playerId);
+
+    if (
+        !Number.isInteger(tribeId) || tribeId <= 0 ||
+        !Number.isInteger(postId) || postId <= 0 ||
+        !Number.isInteger(playerId) || playerId <= 0
+    ) {
+        return res.status(400).json({ success: false, error: "INVALID_PARAMS" });
+    }
+
+    try {
+        const member = await getTribeMembership(tribeId, playerId);
+        if (!member || member.is_banned) {
+            return res.status(403).json({ success: false, error: "NOT_A_MEMBER" });
+        }
+
+        const postRes = await db.query(
+            `SELECT id, player_id, media_url
+             FROM public.tribe_posts
+             WHERE id = $1 AND tribe_id = $2
+             LIMIT 1`,
+            [postId, tribeId]
+        );
+        if (postRes.rows.length === 0) {
+            return res.status(404).json({ success: false, error: "POST_NOT_FOUND" });
+        }
+
+        const post = postRes.rows[0];
+        const canDelete = Number(post.player_id) === playerId || member.role === "owner";
+        if (!canDelete) {
+            return res.status(403).json({ success: false, error: "FORBIDDEN_POST_DELETE" });
+        }
+
+        const storagePath = extractStoragePathFromPublicUrl(post.media_url);
+        if (storagePath) {
+            await deleteObjectFromSupabase(storagePath);
+        }
+
+        await db.query(`DELETE FROM public.tribe_posts WHERE id = $1`, [postId]);
+        io.to(`tribe:${tribeId}`).emit("tribe:post:deleted", { tribeId, postId });
+
+        return res.json({ success: true, postId });
+    } catch (error) {
+        console.error("ERROR ELIMINANDO POST DE TRIBU:", error);
+        return res.status(500).json({ success: false, error: "TRIBE_POST_DELETE_ERROR" });
+    }
+});
+
 // Votar en una encuesta de la tribu
 app.post("/api/tribes/:id/posts/:postId/vote", async (req, res) => {
     const tribeId = Number(req.params.id);
@@ -1589,7 +1888,6 @@ app.post("/api/tribes/:id/kick", async (req, res) => {
     }
 });
 
-
 // ======================================
 // SOCKET.IO - MATCHMAKING, SALAS, CHAT DIRECTO Y GLOBAL
 // ======================================
@@ -1620,6 +1918,16 @@ io.on("connection", (socket) => {
         const cleanId = String(userId);
         socket.data.userId = cleanId;
         socket.join(`user:${cleanId}`);
+    });
+
+    socket.on("tribe:join_room", ({ tribeId } = {}) => {
+        const id = Number(tribeId);
+        if (Number.isInteger(id) && id > 0) socket.join(`tribe:${id}`);
+    });
+
+    socket.on("tribe:leave_room", ({ tribeId } = {}) => {
+        const id = Number(tribeId);
+        if (Number.isInteger(id) && id > 0) socket.leave(`tribe:${id}`);
     });
 
     socket.on("chat:send", (payload = {}) => {

@@ -6,17 +6,14 @@
 <title>Brvshli - Tribus Privadas</title>
 <style>
   :root {
-    --bg: #0d0f14;
-    --surface: #171b24;
-    --surface-light: #222736;
-    --primary: #ff3b6b;
-    --primary-hover: #e02e5a;
-    --accent: #00d2ff;
-    --text: #f3f4f6;
-    --text-muted: #9ca3af;
-    --border: #2a3040;
-    --danger: #ef4444;
-    --radius: 16px;
+    --bg: #000000;
+    --surface: #000000;
+    --surface-alt: #080808;
+    --surface-active: #121212;
+    --text: #ffffff;
+    --text-muted: rgba(255, 255, 255, 0.65);
+    --accent: #ffffff;
+    --danger: #ff4d4d;
   }
 
   * {
@@ -24,266 +21,314 @@
     margin: 0;
     padding: 0;
     -webkit-tap-highlight-color: transparent;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
   }
 
+  html,
   body {
-    background-color: var(--bg);
+    background-color: #000000;
     color: var(--text);
-    display: flex;
-    justify-content: center;
-    min-height: 100vh;
+    width: 100%;
+    min-height: 100dvh;
     overflow-x: hidden;
   }
 
-  /* Contenedor Mobile-First */
+  /* Contenedor Mobile-First edge-to-edge */
   .app-shell {
     width: 100%;
-    max-width: 480px;
-    background-color: var(--bg);
-    min-height: 100vh;
+    max-width: 540px;
+    margin: 0 auto;
+    background-color: #000000;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
     position: relative;
-    border-left: 1px solid var(--border);
-    border-right: 1px solid var(--border);
+    transition: filter 0.18s ease;
   }
 
-  /* Header fijo */
+  .app-shell.censored {
+    filter: blur(18px) saturate(0.35);
+    pointer-events: none;
+    user-select: none;
+  }
+
+  /* Header fijo sin raya divisoria */
   .top-bar {
     position: sticky;
     top: 0;
     z-index: 20;
-    background: rgba(13, 15, 20, 0.9);
-    backdrop-filter: blur(10px);
-    padding: 14px 16px;
+    background: #000000;
+    padding: 16px 18px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    border-bottom: 1px solid var(--border);
   }
 
   .top-bar h1 {
-    font-size: 1.25rem;
-    font-weight: 800;
-    letter-spacing: -0.5px;
+    font-size: clamp(1.25rem, 4.5vw, 1.65rem);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    color: #ffffff;
   }
 
   .btn {
-    border: none;
-    border-radius: 12px;
-    padding: 10px 14px;
-    font-size: 0.875rem;
-    font-weight: 600;
+    background: transparent;
+    color: #ffffff;
+    padding: 10px 12px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
     cursor: pointer;
-    transition: transform 0.1s ease, background 0.2s;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    transition: opacity 0.15s ease, background-color 0.15s ease;
   }
 
-  .btn:active { transform: scale(0.96); }
-  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-  .btn-primary { background: var(--primary); color: #fff; }
-  .btn-secondary { background: var(--surface-light); color: var(--text); }
-  .btn-danger { background: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
-  .btn-sm { padding: 6px 10px; font-size: 0.78rem; border-radius: 8px; }
+  .btn:active { opacity: 0.65; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary { color: #ffffff; font-weight: 600; }
+  .btn-secondary { color: rgba(255, 255, 255, 0.72); }
+  .btn-danger { color: var(--danger); }
+  .btn-sm { padding: 6px 10px; font-size: 0.82rem; }
 
   /* Vistas */
-  .view { display: none; padding: 16px; flex: 1; padding-bottom: 80px; }
-  .view.active { display: block; animation: fadeIn 0.2s ease; }
+  .view { display: none; padding: 0; flex: 1; padding-bottom: 32px; }
+  .view.active { display: block; }
 
-  @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  /* Acciones Lobby */
+  /* Acciones Lobby en fila limpia */
   .lobby-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-bottom: 20px;
+    background: #000000;
   }
 
-  /* Tarjeta de Tribu */
-  .tribe-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 14px;
+  .lobby-actions .btn {
+    padding: 14px 18px;
+    justify-content: flex-start;
+    font-size: 0.95rem;
+  }
+
+  .lobby-actions .btn:last-child {
+    justify-content: flex-end;
+  }
+
+  /* Encabezado DESCUBRE */
+  .discover-label {
+    width: 100%;
+    padding: 12px 18px 10px;
+    background: #000000;
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  /* Filera de tribus: 100% ancho, 20% de altura cada una, pegadas */
+  #tribesList {
     display: flex;
-    align-items: center;
-    gap: 14px;
-    margin-bottom: 12px;
+    flex-direction: column;
+    width: 100%;
+    gap: 0;
+    background: #000000;
+  }
+
+  .tribe-card {
+    position: relative;
+    width: 100%;
+    height: 20dvh;
+    min-height: 20dvh;
+    overflow: hidden;
+    background: #0a0a0a;
     cursor: pointer;
+    display: block;
   }
 
+  .tribe-card:active .tribe-avatar {
+    transform: scale(1.02);
+  }
+
+  /* Foto de perfil ocupando todo el recuadro */
   .tribe-avatar {
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
-    background: var(--surface-light);
-    border: 2px solid var(--primary);
-    flex-shrink: 0;
+    object-position: center;
+    display: block;
+    z-index: 1;
+    transition: transform 0.2s ease;
   }
 
-  .tribe-info { flex: 1; min-width: 0; }
-  .tribe-info h3 {
-    font-size: 1rem;
-    margin-bottom: 4px;
+  /* Degradado sutil para legibilidad del texto sobre la foto */
+  .tribe-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.62) 0%,
+      rgba(0, 0, 0, 0.12) 48%,
+      rgba(0, 0, 0, 0.72) 100%
+    );
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  /* Nombre arriba dentro del recuadro de la foto */
+  .tribe-name-overlay {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    right: 16px;
+    z-index: 3;
+    font-size: clamp(1.15rem, 4.6vw, 1.55rem);
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    color: #ffffff;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
   }
-  .tribe-info p {
-    font-size: 0.82rem;
-    color: var(--text-muted);
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+
+  /* Cantidad de miembros pegada abajo a la derecha */
+  .tribe-members-overlay {
+    position: absolute;
+    right: 16px;
+    bottom: 12px;
+    z-index: 3;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.92);
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
   }
-  .tribe-badge {
-    font-size: 0.7rem;
-    background: var(--surface-light);
-    padding: 3px 8px;
-    border-radius: 20px;
-    color: var(--accent);
-    margin-top: 6px;
-    display: inline-block;
+
+  /* Barra de clave dentro de la tribu */
+  .tribe-meta-bar {
+    background: #000000;
+    padding: 14px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
   }
 
   /* Compositor de Contenido en la Tribu */
   .composer {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 12px;
-    margin-bottom: 16px;
+    background: #000000;
+    padding: 12px 18px 18px;
   }
 
   .composer-tabs {
     display: flex;
-    gap: 6px;
-    margin-bottom: 10px;
+    gap: 16px;
+    margin-bottom: 12px;
   }
 
   .tab-chip {
-    flex: 1;
-    background: var(--surface-light);
+    background: transparent;
     color: var(--text-muted);
-    border: none;
-    padding: 7px;
-    border-radius: 8px;
-    font-size: 0.78rem;
-    font-weight: 600;
+    padding: 6px 0;
+    font-size: 0.85rem;
+    font-weight: 500;
     cursor: pointer;
   }
 
   .tab-chip.active {
-    background: var(--primary);
-    color: #fff;
+    color: #ffffff;
+    font-weight: 600;
   }
 
   textarea, input[type="text"] {
     width: 100%;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px 12px;
+    background: #080808;
+    padding: 12px 14px;
     color: var(--text);
-    font-size: 0.9rem;
+    font-size: 0.92rem;
     margin-bottom: 8px;
-    outline: none;
   }
 
-  textarea:focus, input[type="text"]:focus { border-color: var(--primary); }
+  textarea::placeholder, input[type="text"]::placeholder {
+    color: rgba(255, 255, 255, 0.38);
+  }
 
   /* Posts del Feed */
   .post-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 14px;
-    margin-bottom: 12px;
+    background: #000000;
+    padding: 18px 18px;
+  }
+
+  .post-card:nth-child(even) {
+    background: #080808;
   }
 
   .post-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 8px;
     margin-bottom: 8px;
     font-size: 0.82rem;
   }
 
-  .post-author { font-weight: 700; color: var(--accent); }
+  .post-header-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .post-author { font-weight: 600; color: #ffffff; }
   .post-type-tag {
-    font-size: 0.7rem;
-    padding: 2px 8px;
-    border-radius: 6px;
-    background: var(--surface-light);
+    font-size: 0.72rem;
     color: var(--text-muted);
+    letter-spacing: 0.04em;
   }
 
-  .post-body { font-size: 0.92rem; line-height: 1.4; margin-bottom: 10px; }
+  .post-body { font-size: 0.94rem; line-height: 1.45; margin-bottom: 10px; color: #ffffff; }
 
-  /* Tarjeta de Video/Película */
+  /* Contenedor de Video/Película */
   .media-box {
-    background: #090b0e;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 12px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-top: 8px;
-  }
-  .play-icon {
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    background: var(--primary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: bold;
-    flex-shrink: 0;
-    color: #fff;
-    text-decoration: none;
+    background: #050505;
+    padding: 10px 0;
+    margin-top: 6px;
   }
 
   /* Encuestas */
   .poll-option {
-    background: var(--surface-light);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px 12px;
-    margin-bottom: 8px;
+    background: #0a0a0a;
+    padding: 12px 14px;
+    margin-bottom: 6px;
     cursor: pointer;
     position: relative;
     overflow: hidden;
     display: flex;
     justify-content: space-between;
-    font-size: 0.85rem;
+    font-size: 0.88rem;
   }
-  .poll-option.voted { border-color: var(--primary); }
+  .poll-option.voted { background: #141414; }
   .poll-bar {
     position: absolute;
     left: 0; top: 0; bottom: 0;
-    background: rgba(255, 59, 107, 0.25);
+    background: rgba(255, 255, 255, 0.14);
     z-index: 0;
     transition: width 0.3s ease;
   }
   .poll-option span { position: relative; z-index: 1; }
 
-  /* Modales */
+  /* Modales en negro puro */
   .modal-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.75);
+    background: rgba(0, 0, 0, 0.88);
     display: none;
     align-items: flex-end;
     justify-content: center;
@@ -291,29 +336,31 @@
   }
   .modal-backdrop.open { display: flex; }
 
-  .modal-sheet {
-    background: var(--surface);
-    width: 100%;
-    max-width: 480px;
-    border-top-left-radius: 24px;
-    border-top-right-radius: 24px;
-    padding: 20px 16px 28px;
-    border-top: 1px solid var(--border);
-    animation: slideUp 0.22s ease;
-    max-height: 85vh;
-    overflow-y: auto;
+  .modal-backdrop.blur-lock {
+    background: rgba(0, 0, 0, 0.82);
+    backdrop-filter: blur(18px) saturate(0.35);
+    -webkit-backdrop-filter: blur(18px) saturate(0.35);
   }
 
-  @keyframes slideUp {
-    from { transform: translateY(100%); }
-    to { transform: translateY(0); }
+  .modal-sheet {
+    background: #000000;
+    width: 100%;
+    max-width: 540px;
+    padding: 24px 18px 32px;
+    max-height: 85vh;
+    overflow-y: auto;
   }
 
   .modal-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 16px;
+    margin-bottom: 18px;
+  }
+
+  .modal-header h3 {
+    font-size: 1.1rem;
+    font-weight: 500;
   }
 
   .avatar-picker {
@@ -322,27 +369,26 @@
     gap: 14px;
     margin-bottom: 14px;
   }
+
   .avatar-preview {
     width: 64px;
     height: 64px;
-    border-radius: 50%;
-    background: var(--surface-light);
     object-fit: cover;
-    border: 2px dashed var(--text-muted);
+    background: #0c0c0c;
+    flex-shrink: 0;
   }
 
   .member-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--border);
+    padding: 14px 0;
   }
 </style>
 </head>
 <body>
 
-<div class="app-shell">
+<div class="app-shell" id="appShell">
   <!-- HEADER DINÁMICO -->
   <header class="top-bar" id="topBar">
     <h1 id="headerTitle">Tribus Privadas</h1>
@@ -352,29 +398,30 @@
   <!-- VISTA 1: LOBBY DE TRIBUS -->
   <main id="lobbyView" class="view active">
     <div class="lobby-actions">
-      <button class="btn btn-primary" onclick="openModal('createModal')">+ Crear Tribu</button>
-      <button class="btn btn-secondary" onclick="openModal('joinModal')">🔑 Tengo Clave</button>
+      <button class="btn btn-primary" onclick="openModal('createModal')">Crear tribu</button>
+      <button class="btn btn-secondary" onclick="openModal('joinModal')">Tengo clave</button>
     </div>
 
+    <div class="discover-label">DESCUBRE</div>
     <div id="tribesList"></div>
   </main>
 
   <!-- VISTA 2: INTERIOR DE LA TRIBU -->
   <section id="tribeView" class="view">
-    <div style="background: var(--surface); padding: 12px; border-radius: var(--radius); border: 1px solid var(--border); margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;">
+    <div class="tribe-meta-bar">
       <div>
-        <div style="font-size: 0.75rem; color: var(--text-muted);">Clave de acceso privada:</div>
-        <strong id="activeTribeCode" style="color: var(--accent); letter-spacing: 1px;">---</strong>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">Clave de acceso privada</div>
+        <strong id="activeTribeCode" style="color: #ffffff; letter-spacing: 1px;">---</strong>
       </div>
-      <button class="btn btn-secondary btn-sm" onclick="openMembersModal()">👥 Miembros / Admin</button>
+      <button class="btn btn-secondary btn-sm" onclick="openMembersModal()">Miembros</button>
     </div>
 
     <!-- Compositor -->
     <div class="composer">
       <div class="composer-tabs">
-        <button class="tab-chip active" onclick="setPostType('hilo', this)">🧵 Hilo</button>
-        <button class="tab-chip" onclick="setPostType('media', this)">🎬 Video / Peli</button>
-        <button class="tab-chip" onclick="setPostType('encuesta', this)">📊 Encuesta</button>
+        <button class="tab-chip active" onclick="setPostType('hilo', this)">Hilo</button>
+        <button class="tab-chip" onclick="setPostType('media', this)">Video</button>
+        <button class="tab-chip" onclick="setPostType('encuesta', this)">Encuesta</button>
       </div>
 
       <textarea id="postText" rows="2" placeholder="Inicia un hilo sobre los temas de la tribu..."></textarea>
@@ -383,8 +430,8 @@
       <div id="extraMedia" style="display:none;">
         <input type="text" id="mediaTitle" placeholder="Título del video o película (ej. Dune: Parte 2)">
         <input type="text" id="mediaUrl" placeholder="Enlace del video/película (opcional si subes archivo)">
-        <label class="btn btn-secondary btn-sm" style="cursor:pointer; margin-bottom:8px; width:100%;">
-          🎥 Subir video o imagen (máx. 25 MB)
+        <label class="btn btn-secondary btn-sm" style="cursor:pointer; margin-bottom:8px; width:100%; justify-content:flex-start;">
+          Subir video o imagen (máx. 25 MB)
           <input type="file" id="mediaFileInput" accept="video/*,image/*" style="display:none;" onchange="updateMediaFileLabel()">
         </label>
         <div id="mediaFileLabel" style="font-size:0.75rem; color:var(--text-muted); margin-bottom:8px;"></div>
@@ -395,10 +442,10 @@
           <input type="text" class="poll-opt-input" placeholder="Opción 1">
           <input type="text" class="poll-opt-input" placeholder="Opción 2">
         </div>
-        <button type="button" class="btn btn-secondary btn-sm" style="margin-bottom:8px;" onclick="addPollOptionInput()">+ Agregar opción</button>
+        <button type="button" class="btn btn-secondary btn-sm" style="margin-bottom:8px; padding-left:0;" onclick="addPollOptionInput()">Agregar opción</button>
       </div>
 
-      <button class="btn btn-primary" id="publishPostBtn" style="width: 100%;" onclick="publishPost()">Publicar en la Tribu</button>
+      <button class="btn btn-primary" id="publishPostBtn" style="width: 100%;" onclick="publishPost()">Publicar en la tribu</button>
     </div>
 
     <!-- Feed -->
@@ -410,18 +457,18 @@
 <div class="modal-backdrop" id="createModal">
   <div class="modal-sheet">
     <div class="modal-header">
-      <h3>Nueva Tribu Privada</h3>
-      <button class="btn btn-secondary btn-sm" onclick="closeModal('createModal')">✕</button>
+      <h3>Nueva tribu privada</h3>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal('createModal')">Cerrar</button>
     </div>
 
     <div class="avatar-picker">
-      <img id="newTribePreview" class="avatar-preview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%236b7280'%3E%3Cpath d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/%3E%3C/svg%3E" alt="Preview">
+      <img id="newTribePreview" class="avatar-preview" src="" alt="">
       <div>
-        <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
-          📷 Subir foto
+        <label class="btn btn-secondary btn-sm" style="cursor:pointer; padding-left:0;">
+          Elegir imagen de tribu
           <input type="file" id="tribeAvatarInput" accept="image/*" style="display:none;" onchange="previewAvatar(event)">
         </label>
-        <div style="font-size:0.75rem; color:var(--text-muted); margin-top:4px;">Icono de tu tribu</div>
+        <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">Opcional</div>
       </div>
     </div>
 
@@ -429,25 +476,25 @@
     <textarea id="newTribeDesc" rows="2" placeholder="Descripción y reglas de la tribu..."></textarea>
     <div style="display:flex; gap:8px; margin-bottom:12px;">
       <input type="text" id="newTribeCode" placeholder="Clave secreta (ej. CINE2026)" style="margin-bottom:0;">
-      <button class="btn btn-secondary" onclick="generateCode()">🎲</button>
+      <button class="btn btn-secondary" onclick="generateCode()">Generar</button>
     </div>
 
-    <button class="btn btn-primary" id="createTribeBtn" style="width:100%;" onclick="createTribe()">Crear y Entrar</button>
+    <button class="btn btn-primary" id="createTribeBtn" style="width:100%;" onclick="createTribe()">Crear y entrar</button>
   </div>
 </div>
 
-<!-- MODAL: UNIRSE CON CLAVE -->
-<div class="modal-backdrop" id="joinModal">
+<!-- MODAL: UNIRSE CON CLAVE (FONDO CENSURADO) -->
+<div class="modal-backdrop blur-lock" id="joinModal">
   <div class="modal-sheet">
     <div class="modal-header">
-      <h3>Entrar a una Tribu</h3>
-      <button class="btn btn-secondary btn-sm" onclick="closeModal('joinModal')">✕</button>
+      <h3 id="joinModalTitle">Entrar a una tribu</h3>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal('joinModal')">Cerrar</button>
     </div>
-    <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:12px;">
-      Las tribus son privadas. Pide la clave de acceso al fundador para ingresar.
+    <p style="font-size:0.88rem; color:var(--text-muted); margin-bottom:12px;">
+      Para entrar a esta tribu coloca el código de acceso proporcionado por el fundador.
     </p>
-    <input type="text" id="joinCodeInput" placeholder="Ingresa la clave de acceso">
-    <button class="btn btn-primary" id="joinTribeBtn" style="width:100%;" onclick="joinTribeByCode()">Desbloquear Tribu</button>
+    <input type="text" id="joinCodeInput" placeholder="Código de acceso">
+    <button class="btn btn-primary" id="joinTribeBtn" style="width:100%;" onclick="joinTribeByCode()">Desbloquear tribu</button>
   </div>
 </div>
 
@@ -455,14 +502,15 @@
 <div class="modal-backdrop" id="membersModal">
   <div class="modal-sheet">
     <div class="modal-header">
-      <h3>Miembros de la Tribu</h3>
-      <button class="btn btn-secondary btn-sm" onclick="closeModal('membersModal')">✕</button>
+      <h3>Miembros de la tribu</h3>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal('membersModal')">Cerrar</button>
     </div>
     <div id="membersList"></div>
   </div>
 </div>
+
 <script>
-      const BACKEND_URL = "https://space-duel-server-1.onrender.com";
+  const BACKEND_URL = "https://space-duel-server-1.onrender.com";
 
   const API_BASE =
     window.API_BASE ||
@@ -507,18 +555,14 @@
   let CURRENT_PLAYER_ID = sessionState.playerId;
   let CURRENT_USERNAME = sessionState.username;
 
-  console.log("[Tribus] Sesión inicial:", {
-    API_BASE,
-    CURRENT_PLAYER_ID,
-    CURRENT_USERNAME,
-    hasPlayer: Boolean(sessionState.savedPlayer)
-  });
-
-  const DEFAULT_AVATAR = "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=150&q=80";
+  const DEFAULT_AVATAR = "data:image/svg+xml;utf8," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 800 400"><rect width="800" height="400" fill="#0d0f14"/><circle cx="640" cy="210" r="190" fill="#171b24"/><circle cx="190" cy="120" r="120" fill="#121620"/></svg>'
+  );
   let selectedAvatarData = DEFAULT_AVATAR;
   let currentPostType = "hilo";
   let activeTribeId = null;
   let activeTribeMeta = null;
+  let pendingJoinTribe = null;
   let tribes = [];
   let activePosts = [];
 
@@ -536,7 +580,6 @@
     }
 
     tribeSocket.on("tribe:post:new", (post) => {
-      console.log("[Tribus][Socket] tribe:post:new:", post);
       if (Number(post.tribe_id) === Number(activeTribeId)) {
         const exists = activePosts.some((p) => Number(p.id) === Number(post.id));
         if (!exists) {
@@ -546,8 +589,14 @@
       }
     });
 
+    tribeSocket.on("tribe:post:deleted", ({ tribeId, postId }) => {
+      if (Number(tribeId) === Number(activeTribeId)) {
+        activePosts = activePosts.filter((p) => Number(p.id) !== Number(postId));
+        renderFeed();
+      }
+    });
+
     tribeSocket.on("tribe:poll:update", ({ postId, poll_options }) => {
-      console.log("[Tribus][Socket] tribe:poll:update:", { postId, poll_options });
       const target = activePosts.find((p) => Number(p.id) === Number(postId));
       if (target) {
         target.poll_options = poll_options;
@@ -556,7 +605,6 @@
     });
 
     tribeSocket.on("tribe:kicked", ({ tribeId }) => {
-      console.warn("[Tribus][Socket] tribe:kicked:", tribeId);
       if (Number(tribeId) === Number(activeTribeId)) {
         alert("Fuiste expulsado de esta tribu.");
         renderLobby();
@@ -571,9 +619,8 @@
     CURRENT_USERNAME = sessionState.username;
 
     if (!Number.isInteger(CURRENT_PLAYER_ID) || CURRENT_PLAYER_ID <= 0) {
-      console.warn("[Tribus] Sin sesión activa:", sessionState);
       document.getElementById("tribesList").innerHTML = `
-        <p style="text-align:center; color:var(--text-muted); margin-top:40px;">
+        <p style="text-align:center; color:var(--text-muted); margin-top:40px; padding:0 18px;">
           Inicia sesión en Brvshli para crear o unirte a tribus privadas.
         </p>`;
       return false;
@@ -581,28 +628,47 @@
     return true;
   }
 
+  function resolveTribeAvatar(rawUrl) {
+    if (!rawUrl) return DEFAULT_AVATAR;
+    if (rawUrl.startsWith("http") || rawUrl.startsWith("data:") || rawUrl.startsWith("blob:")) return rawUrl;
+    return `${API_BASE}${rawUrl}`;
+  }
+
   async function loadTribes() {
     if (!ensurePlayerSession()) return;
 
-    const url = `${API_BASE}/api/tribes?playerId=${CURRENT_PLAYER_ID}`;
-    console.log("[Tribus] GET tribus:", url);
+    const discoverUrl = `${API_BASE}/api/tribes/discover?playerId=${CURRENT_PLAYER_ID}`;
+    const fallbackUrl = `${API_BASE}/api/tribes?playerId=${CURRENT_PLAYER_ID}`;
 
     try {
-      const res = await fetch(url);
-      const data = await res.json().catch(() => ({}));
-      console.log("[Tribus] Respuesta GET /api/tribes:", res.status, data);
+      let res = await fetch(discoverUrl);
+      let data = await res.json().catch(() => ({}));
+
       if (!res.ok || !data.success) {
-        throw new Error(data.error || `TRIBES_LOAD_ERROR_${res.status}`);
+        res = await fetch(fallbackUrl);
+        data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || `TRIBES_LOAD_ERROR_${res.status}`);
+        }
       }
+
       tribes = data.tribes || [];
       renderLobby();
     } catch (err) {
       console.error("[Tribus] Error cargando tribus:", err);
       document.getElementById("tribesList").innerHTML = `
-        <p style="text-align:center; color:var(--text-muted); margin-top:40px;">
-          No se pudieron cargar tus tribus. Reintenta en unos segundos.
+        <p style="text-align:center; color:var(--text-muted); margin-top:40px; padding:0 18px;">
+          No se pudieron cargar las tribus. Reintenta en unos segundos.
         </p>`;
     }
+  }
+
+  function isTribeMember(tribe) {
+    if (!tribe) return false;
+    if (typeof tribe.is_member === "boolean") return tribe.is_member;
+    if (tribe.role === "owner" || tribe.role === "member") return true;
+    if (Number(tribe.owner_id) === CURRENT_PLAYER_ID) return true;
+    return false;
   }
 
   function renderLobby() {
@@ -621,30 +687,42 @@
     if (!ensurePlayerSession()) return;
 
     if (tribes.length === 0) {
-      list.innerHTML = `<p style="text-align:center; color:var(--text-muted); margin-top:40px;">Aún no perteneces a ninguna tribu. Crea una o únete con una clave.</p>`;
+      list.innerHTML = `<p style="text-align:center; color:var(--text-muted); margin-top:40px; padding:0 18px;">Aún no hay tribus disponibles. Crea una o únete con una clave.</p>`;
       return;
     }
 
     list.innerHTML = tribes.map((t) => {
-      const avatarSrc = t.avatar_url || DEFAULT_AVATAR;
-      const isOwner = t.role === "owner" || Number(t.owner_id) === CURRENT_PLAYER_ID;
+      const avatarSrc = resolveTribeAvatar(t.avatar_url);
+      const count = Number(t.members_count || 1);
+      const membersLabel = `${count} ${count === 1 ? "miembro" : "miembros"}`;
       return `
-        <div class="tribe-card" onclick="openTribe(${t.id})">
-          <img src="${escapeAttr(avatarSrc)}" class="tribe-avatar" alt="${escapeAttr(t.name)}">
-          <div class="tribe-info">
-            <h3>${escapeHtml(t.name)}</h3>
-            <p>${escapeHtml(t.description || "Tribu privada en Brvshli.")}</p>
-            <span class="tribe-badge">🔒 ${t.members_count || 1} miembros · ${isOwner ? "Eres Admin" : "Miembro"}</span>
-          </div>
+        <div class="tribe-card" onclick="handleTribeCardClick(${t.id})">
+          <img src="${escapeAttr(avatarSrc)}" class="tribe-avatar" alt="${escapeAttr(t.name)}" onerror="this.onerror=null;this.src='${DEFAULT_AVATAR}';">
+          <div class="tribe-name-overlay">${escapeHtml(t.name)}</div>
+          <div class="tribe-members-overlay">${escapeHtml(membersLabel)}</div>
         </div>`;
     }).join("");
+  }
+
+  function handleTribeCardClick(id) {
+    const tribe = tribes.find((t) => Number(t.id) === Number(id));
+    if (!tribe) return;
+
+    if (isTribeMember(tribe)) {
+      openTribe(id);
+      return;
+    }
+
+    pendingJoinTribe = tribe;
+    document.getElementById("joinModalTitle").textContent = `Entrar a ${tribe.name || "la tribu"}`;
+    document.getElementById("joinCodeInput").value = "";
+    openModal("joinModal");
   }
 
   async function openTribe(id) {
     if (!ensurePlayerSession()) return;
 
     const tribe = tribes.find((t) => Number(t.id) === Number(id));
-    console.log("[Tribus] openTribe:", id, tribe);
     if (!tribe) return;
 
     if (activeTribeId && tribeSocket) {
@@ -659,8 +737,8 @@
     }
 
     document.getElementById("headerTitle").textContent = tribe.name;
-    document.getElementById("headerActions").innerHTML = `<button class="btn btn-secondary btn-sm" onclick="renderLobby()">← Salir</button>`;
-    document.getElementById("activeTribeCode").textContent = tribe.access_code;
+    document.getElementById("headerActions").innerHTML = `<button class="btn btn-secondary btn-sm" onclick="renderLobby()">Salir</button>`;
+    document.getElementById("activeTribeCode").textContent = tribe.access_code || "Privada";
 
     document.getElementById("lobbyView").classList.remove("active");
     document.getElementById("tribeView").classList.add("active");
@@ -671,12 +749,10 @@
 
   async function loadTribePosts(tribeId) {
     const url = `${API_BASE}/api/tribes/${tribeId}/posts?playerId=${CURRENT_PLAYER_ID}`;
-    console.log("[Tribus] GET posts:", url);
 
     try {
       const res = await fetch(url);
       const data = await res.json().catch(() => ({}));
-      console.log("[Tribus] Respuesta GET posts:", res.status, data);
       if (!res.ok || !data.success) {
         if (data.error === "NOT_A_MEMBER") {
           alert("Ya no eres miembro de esta tribu.");
@@ -701,20 +777,24 @@
       return;
     }
 
+    const isOwner =
+      activeTribeMeta?.role === "owner" ||
+      Number(activeTribeMeta?.owner_id) === CURRENT_PLAYER_ID;
+
     feedEl.innerHTML = activePosts.map((p) => {
+      const canDelete = Number(p.player_id) === CURRENT_PLAYER_ID || isOwner;
       let extraHtml = "";
       if (p.post_type === "media") {
         const href = p.media_url ? escapeAttr(p.media_url) : "#";
         extraHtml = `
           <div class="media-box">
-            <a class="play-icon" href="${href}" target="_blank" rel="noopener noreferrer">▶</a>
             <div style="min-width:0; flex:1;">
-              <div style="font-weight:700; font-size:0.88rem;">${escapeHtml(p.media_title || "Video / Película")}</div>
+              <div style="font-weight:600; font-size:0.88rem;">${escapeHtml(p.media_title || "Video / Película")}</div>
               ${p.media_type === "video" && p.media_url
-                ? `<video src="${href}" controls preload="metadata" style="width:100%; max-height:220px; border-radius:8px; margin-top:6px; background:#000;"></video>`
+                ? `<video src="${href}" controls preload="metadata" style="width:100%; max-height:220px; margin-top:6px; background:#000;"></video>`
                 : p.media_type === "image" && p.media_url
-                  ? `<img src="${href}" alt="${escapeAttr(p.media_title || "Imagen")}" style="width:100%; max-height:220px; object-fit:cover; border-radius:8px; margin-top:6px;">`
-                  : `<div style="font-size:0.75rem; color:var(--accent); overflow:hidden; text-overflow:ellipsis;">${escapeHtml(p.media_url || "Enlace adjunto")}</div>`
+                  ? `<img src="${href}" alt="${escapeAttr(p.media_title || "Imagen")}" style="width:100%; max-height:220px; object-fit:cover; margin-top:6px;">`
+                  : `<a href="${href}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:6px;font-size:0.82rem;color:#ffffff;text-decoration:underline;">Abrir enlace</a>`
               }
             </div>
           </div>`;
@@ -728,7 +808,7 @@
           return `
             <div class="poll-option ${isMyVote ? "voted" : ""}" onclick="votePoll(${p.id}, ${oIdx})">
               <div class="poll-bar" style="width:${pct}%"></div>
-              <span>${escapeHtml(opt.label)}${isMyVote ? " ✓" : ""}</span>
+              <span>${escapeHtml(opt.label)}${isMyVote ? " · Tu voto" : ""}</span>
               <span>${pct}% (${votes})</span>
             </div>`;
         }).join("");
@@ -738,12 +818,36 @@
         <div class="post-card">
           <div class="post-header">
             <span class="post-author">@${escapeHtml(p.username || CURRENT_USERNAME)}</span>
-            <span class="post-type-tag">${escapeHtml((p.post_type || "hilo").toUpperCase())}</span>
+            <div class="post-header-right">
+              <span class="post-type-tag">${escapeHtml((p.post_type || "hilo").toUpperCase())}</span>
+              ${canDelete ? `<button class="btn btn-danger btn-sm" style="padding:0 4px;" onclick="deleteTribePost(${p.id})">Borrar</button>` : ""}
+            </div>
           </div>
           <div class="post-body">${escapeHtml(p.content)}</div>
           ${extraHtml}
         </div>`;
     }).join("");
+  }
+
+  async function deleteTribePost(postId) {
+    if (!ensurePlayerSession() || !activeTribeId) return;
+    if (!confirm("¿Borrar esta publicación de la tribu?")) return;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/tribes/${activeTribeId}/posts/${postId}?playerId=${CURRENT_PLAYER_ID}`, {
+        method: "DELETE"
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        alert("No se pudo borrar la publicación.");
+        return;
+      }
+      activePosts = activePosts.filter((p) => Number(p.id) !== Number(postId));
+      renderFeed();
+    } catch (err) {
+      console.error("[Tribus] Error borrando post:", err);
+      alert("Error al borrar la publicación.");
+    }
   }
 
   function setPostType(type, btn) {
@@ -812,13 +916,11 @@
         fd.append("options", JSON.stringify(opts));
       }
 
-      console.log("[Tribus] POST /posts:", { tribeId: activeTribeId, postType: currentPostType });
       const res = await fetch(`${API_BASE}/api/tribes/${activeTribeId}/posts`, {
         method: "POST",
         body: fd
       });
       const data = await res.json().catch(() => ({}));
-      console.log("[Tribus] Respuesta POST /posts:", res.status, data);
       if (!res.ok || !data.success) {
         throw new Error(data.error || "TRIBE_POST_CREATE_ERROR");
       }
@@ -856,7 +958,6 @@
         })
       });
       const data = await res.json().catch(() => ({}));
-      console.log("[Tribus] Respuesta voto:", res.status, data);
       if (!res.ok || !data.success) {
         if (data.error === "ALREADY_VOTED") {
           alert("Ya votaste en esta encuesta.");
@@ -891,11 +992,9 @@
     let code = "";
     for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
     document.getElementById("newTribeCode").value = code;
-    console.log("[Tribus] Clave generada:", code);
   }
 
   async function createTribe() {
-    console.log("[Tribus] Click en Crear y Entrar");
     if (!ensurePlayerSession()) {
       alert("No se detectó tu sesión activa. Inicia sesión primero.");
       return;
@@ -906,17 +1005,7 @@
     const code = document.getElementById("newTribeCode").value.trim().toUpperCase();
     const avatarFile = document.getElementById("tribeAvatarInput")?.files?.[0];
 
-    console.log("[Tribus] Payload tribu:", {
-      CURRENT_PLAYER_ID,
-      name,
-      desc,
-      code,
-      hasAvatar: Boolean(avatarFile),
-      avatarSize: avatarFile ? avatarFile.size : 0
-    });
-
     if (!name || code.length < 4) {
-      console.warn("[Tribus] Validación fallida: falta nombre o clave < 4");
       alert("Ponle un nombre y una clave de acceso (mínimo 4 caracteres) a tu tribu.");
       return;
     }
@@ -934,17 +1023,12 @@
         fd.append("avatar", avatarFile);
       }
 
-      const endpoint = `${API_BASE}/api/tribes`;
-      console.log("[Tribus] Enviando POST a:", endpoint);
-
-      const res = await fetch(endpoint, {
+      const res = await fetch(`${API_BASE}/api/tribes`, {
         method: "POST",
         body: fd
       });
 
       const data = await res.json().catch(() => ({}));
-      console.log("[Tribus] Respuesta POST /api/tribes:", res.status, data);
-
       if (!res.ok || !data.success) {
         alert(data.error === "ACCESS_CODE_TAKEN"
           ? "Esa clave ya está en uso, elige otra o genera una."
@@ -970,7 +1054,6 @@
     }
   }
 
-
   async function joinTribeByCode() {
     if (!ensurePlayerSession()) return;
 
@@ -981,13 +1064,18 @@
     btn.disabled = true;
 
     try {
+      const payload = {
+        playerId: CURRENT_PLAYER_ID,
+        accessCode: code
+      };
+      if (pendingJoinTribe?.id) {
+        payload.tribeId = Number(pendingJoinTribe.id);
+      }
+
       const res = await fetch(`${API_BASE}/api/tribes/join`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          playerId: CURRENT_PLAYER_ID,
-          accessCode: code
-        })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -998,6 +1086,7 @@
       }
 
       document.getElementById("joinCodeInput").value = "";
+      pendingJoinTribe = null;
       closeModal("joinModal");
       await loadTribes();
       openTribe(data.tribe.id);
@@ -1034,7 +1123,7 @@
           <div class="member-row">
             <div>
               <strong>${escapeHtml(m.username || `Usuario #${mId}`)}</strong>
-              ${isOwnerRow ? '<span style="font-size:0.72rem; color:var(--accent); margin-left:6px;">Fundador</span>' : ""}
+              ${isOwnerRow ? '<span style="font-size:0.72rem; color:var(--text-muted); margin-left:6px;">Fundador</span>' : ""}
             </div>
             ${canKick
               ? `<button class="btn btn-danger btn-sm" onclick="kickMember(${mId})">Expulsar</button>`
@@ -1076,26 +1165,38 @@
     }
   }
 
-       function escapeHtml(str) {
-    return String(str ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
+  function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
- 
   function escapeAttr(str) {
     return escapeHtml(str);
   }
 
-  function openModal(id) { document.getElementById(id).classList.add("open"); }
-  function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+  function openModal(id) {
+    if (id === "joinModal") {
+      if (!pendingJoinTribe) {
+        document.getElementById("joinModalTitle").textContent = "Entrar a una tribu";
+      }
+      document.getElementById("appShell")?.classList.add("censored");
+    }
+    document.getElementById(id).classList.add("open");
+  }
 
-  loadTribes(); 
-  </script>
+  function closeModal(id) {
+    document.getElementById(id).classList.remove("open");
+    if (id === "joinModal") {
+      pendingJoinTribe = null;
+      document.getElementById("appShell")?.classList.remove("censored");
+    }
+  }
 
-
+  loadTribes();
+</script>
 </body>
 </html>
