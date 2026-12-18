@@ -10,23 +10,39 @@
     <div id="profileApp" class="profile-sheet">
         <header id="profileHeader" class="top-hero">
             <div class="hero-left">
-                <div class="hero-top-bar">
-                    <button type="button" id="backBtn" class="icon-btn" aria-label="Volver">
-                        <img src="assets/back.png" alt="Volver" class="btn-png">
-                    </button>
-                    <h1 id="profileName" class="hero-name">Cargando...</h1>
-                    <button type="button" id="editProfilePencilBtn" class="icon-btn" aria-label="Editar perfil" title="Editar perfil">
-                        <img src="assets/pencil.png" alt="Editar" class="btn-png">
-                    </button>
-                </div>
-                <div class="avatar-wrapper" title="Ver foto de perfil">
+                <div class="banner-wrapper">
                     <img
-                        id="profileAvatar"
+                        id="profileBanner"
                         src=""
-                        alt="Foto de perfil"
-                        class="profile-avatar"
+                        alt="Banner de perfil"
+                        class="profile-banner"
                         onerror="this.onerror=null; this.style.display='none';"
                     >
+                </div>
+
+                <div class="hero-top-bar">
+                    <button type="button" id="backBtn" class="back-triangle-btn" aria-label="Volver">
+                        <img src="assets/back.png" alt="Volver" class="btn-png">
+                    </button>
+                </div>
+
+                <div class="hero-identity">
+                    <div class="avatar-wrapper" title="Ver foto de perfil">
+                        <img
+                            id="profileAvatar"
+                            src=""
+                            alt="Foto de perfil"
+                            class="profile-avatar"
+                            onerror="this.onerror=null; this.style.display='none';"
+                        >
+                    </div>
+
+                    <div class="hero-handle-row">
+                        <h1 id="profileName" class="hero-name">Cargando...</h1>
+                        <button type="button" id="editProfilePencilBtn" class="inline-pencil-btn" aria-label="Editar perfil" title="Editar perfil">
+                            <img src="assets/pencil.png" alt="Editar" class="btn-png">
+                        </button>
+                    </div>
                 </div>
             </div>
 

@@ -8,7 +8,7 @@ html, body {
     padding: 0;
     width: 100%;
     min-height: 100%;
-    background: #141312;
+    background: #000000;
     color: #f4f1ea;
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Roboto", sans-serif;
     overflow-x: hidden;
@@ -24,81 +24,153 @@ html, body {
     max-width: 540px;
     min-height: 100dvh;
     margin: 0 auto;
-    background: #1d1b18;
+    background: #000000;
     display: flex;
     flex-direction: column;
 }
 
-/* Parte superior: división inclinada entre nombre + avatar y descripción roja */
+/* ===========================
+   TOP HERO: BANNER + AVATAR + INFO
+   =========================== */
 .top-hero {
     position: relative;
-    display: grid;
-    grid-template-columns: 42% 58%;
-    min-height: 152px;
-    background: #ed1b52;
+    display: flex;
+    width: 100%;
+    height: clamp(160px, 44vw, 210px);
+    background: #000000;
     overflow: hidden;
+    flex-shrink: 0;
 }
 
+/* Lado izquierdo con corte diagonal y el banner de fondo */
 .hero-left {
     position: relative;
     z-index: 2;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    background: #8f8980;
-    clip-path: polygon(0 0, 100% 0, 82% 100%, 0 100%);
-    padding-right: 16px;
+    width: 56%;
+    height: 100%;
+    background: #1a1a1a;
+    clip-path: polygon(0 0, 100% 0, 76% 100%, 0 100%);
     overflow: hidden;
+    flex-shrink: 0;
 }
 
+/* Capa del banner detrás del avatar */
+.banner-wrapper {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+}
+
+.profile-banner {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+}
+
+/* Barra superior (flecha atrás flotando sobre el banner) */
 .hero-top-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 4;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 8px 10px 4px;
-    min-width: 0;
+    justify-content: space-between;
+    padding: 10px 12px;
+    pointer-events: none;
+}
+
+.hero-top-bar button {
+    pointer-events: auto;
 }
 
 .back-triangle-btn {
-    background: transparent;
+    background: rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(4px);
     border: none;
-    padding: 2px;
+    border-radius: 999px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
     color: #ffffff;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+}
+
+/* Avatar circular flotando encima del banner (en su lugar exacto) */
+.avatar-wrapper {
+    position: absolute;
+    top: clamp(18px, 5vw, 24px);
+    left: clamp(14px, 4vw, 22px);
+    z-index: 3;
+    width: clamp(82px, 24vw, 112px);
+    height: clamp(82px, 24vw, 112px);
+    border-radius: 50%;
+    overflow: hidden;
+    border: 2px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    cursor: zoom-in;
+    background: #242424;
+}
+
+.profile-avatar {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: center top;
+}
+
+/* @usuario debajo de la foto circular, sin fondo ni borde */
+.hero-handle-row {
+    position: absolute;
+    top: calc(clamp(18px, 5vw, 24px) + clamp(82px, 24vw, 112px) + 6px);
+    left: clamp(14px, 4vw, 22px);
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: calc(100% - clamp(14px, 4vw, 22px) - 22%);
+    min-width: 0;
+    background: transparent;
+    border: none;
+    padding: 0;
 }
 
 .hero-name {
     margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Roboto", sans-serif;
-    font-size: clamp(1.05rem, 4.2vw, 1.38rem);
-    font-weight: 600;
-    color: #ffffff;
+    font-family: "Inter", "SF Pro Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: clamp(0.76rem, 3vw, 0.9rem);
+    font-weight: 300;
+    letter-spacing: 0.03em;
+    color: #f3f3f3;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
 }
 
-.inline-pencil-btn {
-    background: transparent;
-    border: none;
-    padding: 2px;
-    color: #ffffff;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
+.hero-name::before {
+    content: "@";
+    opacity: 0.85;
+    margin-right: 1px;
 }
 
+.inline-pencil-btn,
 .icon-btn {
     background: transparent;
     border: none;
     padding: 2px;
+    color: rgba(255, 255, 255, 0.72);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -107,92 +179,95 @@ html, body {
 }
 
 .btn-png {
-    width: 18px;
-    height: 18px;
+    width: 14px;
+    height: 14px;
     display: block;
     object-fit: contain;
 }
 
-.avatar-wrapper {
-    position: relative;
-    width: 100%;
-    height: 100px;
-    overflow: hidden;
-    flex-shrink: 0;
-    cursor: zoom-in;
-}
-
-.profile-avatar {
-    width: 100%;
-    height: 100%;
-    max-width: 100%;
-    display: block;
-    object-fit: cover;
-    object-position: center top;
-}
-
+/* Lado derecho negro igual al fondo general, solo con la descripción */
 .hero-right {
     position: relative;
     z-index: 1;
+    flex: 1;
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: flex-start;
     justify-content: center;
-    padding: 12px 18px 12px 24px;
-    margin-left: -10%;
-    background: linear-gradient(145deg, #f32158 0%, #c91243 100%);
-    clip-path: polygon(16% 0, 100% 0, 100% 100%, 0 100%);
-    overflow: hidden;
+    padding: clamp(16px, 4.5vw, 22px) 14px 12px 12%;
+    margin-left: -12%;
+    background: #000000;
+    min-width: 0;
 }
 
 .bio-text {
     margin: 0;
-    font-size: clamp(0.95rem, 3.8vw, 1.12rem);
-    line-height: 1.4;
-    color: #ffffff;
+    font-size: clamp(0.88rem, 3.6vw, 1.02rem);
+    line-height: 1.35;
+    color: #cfcfcf;
+    font-weight: 400;
     word-break: break-word;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
-/* Franja amarilla más alta con el amarillo del logo */
+/* ===========================
+   FRANJA DE ADMIRADORES (SIN BORDE)
+   =========================== */
 .action-strip {
     position: relative;
     display: flex;
     align-items: center;
-    justify-content: flex-end;
-    gap: 12px;
-    min-height: 78px;
-    padding: 18px 16px;
-    background: #f5f7a2;
-    color: #1d1b18;
+    justify-content: center;
+    min-height: 50px;
+    padding: 8px 12px;
+    background: #000000;
+    border: none;
 }
 
 .fans-counter {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
+    width: 100%;
+    max-width: 100%;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 6px 18px;
+    text-align: center;
     pointer-events: none;
     white-space: nowrap;
 }
 
 .fans-count {
-    font-size: 1rem;
-    font-weight: 700;
-    color: #1d1b18;
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+    font-size: clamp(0.95rem, 3.8vw, 1.08rem);
+    font-weight: 600;
+    color: #f0f0f0;
+    letter-spacing: 0.01em;
 }
 
+/* Botones de acción y menú de 3 puntos a la derecha */
 .action-buttons {
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+    z-index: 5;
 }
 
 .strip-action {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     background: transparent;
     border: none;
-    color: #1d1b18;
-    font-size: 0.95rem;
+    color: #f0f0f0;
+    font-size: 0.88rem;
     font-weight: 600;
     cursor: pointer;
     padding: 4px 6px;
@@ -204,25 +279,28 @@ html, body {
     color: #ed1b52;
 }
 
-/* Contenido y cuadrícula inferior */
+/* ===========================
+   CONTENIDO Y CUADRÍCULA 3x3 SIN ESPACIOS
+   =========================== */
 .profile-main {
     position: relative;
     flex: 1;
     display: flex;
     flex-direction: column;
-    padding-bottom: 16px;
+    padding-bottom: 0;
 }
 
 .edit-section {
     padding: 14px 16px;
-    background: #26231f;
+    background: #141414;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .edit-section label {
     display: block;
     font-size: 0.82rem;
-    color: #d6cfc2;
+    color: #b5b5b5;
     margin-bottom: 6px;
     margin-top: 10px;
 }
@@ -235,8 +313,8 @@ html, body {
 .edit-section textarea {
     width: 100%;
     border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: #171513;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #0a0a0a;
     color: #ffffff;
     padding: 10px 12px;
     font-family: inherit;
@@ -269,7 +347,7 @@ html, body {
 
 .status-msg {
     font-size: 0.85rem;
-    color: #e6dfd3;
+    color: #d6d6d6;
 }
 
 .grid-stage {
@@ -279,22 +357,24 @@ html, body {
     flex-direction: column;
 }
 
+/* 3 columnas pegadas sin gap ni padding */
 .media-grid {
     flex: 1;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 190px;
-    background: #23211e;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    background: #000000;
+    padding: 0;
 }
 
 .media-tile {
     position: relative;
     width: 100%;
-    height: 190px;
-    max-height: 190px;
+    aspect-ratio: 3 / 4;
     min-width: 0;
-    background: #2c2925;
-    border: 1px solid rgba(255, 255, 255, 0.04);
+    background: #141414;
+    border: none;
+    margin: 0;
     overflow: hidden;
 }
 
@@ -303,8 +383,6 @@ html, body {
     inset: 0;
     width: 100%;
     height: 100%;
-    max-width: 100%;
-    max-height: 100%;
     display: block;
     object-fit: cover;
 }
@@ -313,10 +391,32 @@ video.media-thumb {
     pointer-events: none;
 }
 
-.grid-post-btn {
+/* Contador de vistas ▶ 245 en la esquina inferior izquierda */
+.media-views {
     position: absolute;
-    right: 14px;
-    bottom: 14px;
+    left: 6px;
+    bottom: 6px;
+    z-index: 4;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: clamp(0.75rem, 3vw, 0.88rem);
+    font-weight: 600;
+    color: #ffffff;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    pointer-events: none;
+}
+
+.media-views-icon {
+    font-size: 0.72rem;
+    line-height: 1;
+}
+
+/* Botón flotante para publicar */
+.grid-post-btn {
+    position: fixed;
+    right: max(14px, calc(50% - 256px));
+    bottom: 18px;
     z-index: 20;
     background: transparent;
     border: none;
@@ -328,8 +428,8 @@ video.media-thumb {
 }
 
 .fab-png {
-    width: 46px;
-    height: 46px;
+    width: 48px;
+    height: 48px;
     display: block;
     object-fit: contain;
 }
@@ -342,8 +442,8 @@ video.media-thumb {
 }
 
 .strip-more-btn {
-    background: rgba(29, 27, 24, 0.14);
-    color: #1d1b18;
+    background: transparent;
+    color: #ffffff;
     border: none;
     border-radius: 999px;
     width: 30px;
@@ -361,10 +461,10 @@ video.media-thumb {
     right: 0;
     top: calc(100% + 6px);
     min-width: 145px;
-    background: #1f1d1a;
+    background: #1a1a1a;
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 10px;
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
     overflow: hidden;
     z-index: 50;
 }
@@ -406,15 +506,15 @@ video.media-thumb {
 /* Botón discreto para borrar una foto/video propio en .media-tile */
 .media-delete-btn {
     position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 26px;
-    height: 26px;
+    top: 6px;
+    right: 6px;
+    width: 24px;
+    height: 24px;
     border-radius: 999px;
     border: none;
     background: rgba(0, 0, 0, 0.65);
     color: #ffffff;
-    font-size: 13px;
+    font-size: 12px;
     line-height: 1;
     cursor: pointer;
     z-index: 5;
@@ -428,7 +528,7 @@ video.media-thumb {
     position: fixed;
     inset: 0;
     z-index: 100;
-    background: rgba(0, 0, 0, 0.88);
+    background: rgba(0, 0, 0, 0.9);
     display: flex;
     align-items: center;
     justify-content: center;
