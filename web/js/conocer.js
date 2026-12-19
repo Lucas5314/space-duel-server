@@ -52,11 +52,13 @@ function shuffleArray(items) {
     return copy;
 }
 
-function openProfile(user, resolvedPhoto) {
+function openProfile(user, resolvedPhoto, resolvedBanner) {
     const cleanUser = {
         id: String(user.id),
         username: user.username || `Jugador ${user.id}`,
         avatar: resolvedPhoto || DEFAULT_AVATAR,
+        avatar_url: resolvedPhoto || "",
+        banner_url: resolvedBanner || "",
         bio: typeof user.bio === "string" ? user.bio : ""
     };
 
@@ -76,6 +78,49 @@ function updateVisibleCount() {
         empty.className = "empty-state";
         empty.textContent = "No hay personas con foto disponibles por ahora.";
         cardsGrid.appendChild(empty);
+    }
+}
+
+async function syncAdmireStats(userId, btn) {
+    const myId = getCurrentPlayerId();
+    const query = myId ? `?viewerId=${encodeURIComponent(myId)}` : "";
+    try {
+        const res = await fetch(`${SERVER_URL}/api/users/${encodeURIComponent(userId)}/stats${query}`);
+        const data = await res.json();
+        if (!res.ok || !data.success || !btn) return;
+        const count = Number(data.admirersCount ?? 0);
+        const admiring = Boolean(data.admiring);
+        btn.classList.toggle("is-admiring", admiring);
+        btn.textContent = admiring ? `Admirando · ${count}` : `Admirar · ${count}`;
+    } catch (_) {}
+}
+
+async function toggleAdmire(targetId, btn) {
+    const myId = getCurrentPlayerId();
+    const admirerId = Number(myId);
+    if (!Number.isInteger(admirerId) || admirerId <= 0) {
+        alert("Inicia sesión para admirar a otros usuarios.");
+        return;
+    }
+    if (String(targetId) === String(admirerId)) return;
+
+    btn.disabled = true;
+    try {
+        const res = await fetch(`${SERVER_URL}/api/users/${encodeURIComponent(targetId)}/admirar`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ admirerId })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+            const count = Number(data.admirersCount ?? 0);
+            const admiring = Boolean(data.admiring);
+            btn.classList.toggle("is-admiring", admiring);
+            btn.textContent = admiring ? `Admirando · ${count}` : `Admirar · ${count}`;
+        }
+    } catch (_) {}
+    finally {
+        btn.disabled = false;
     }
 }
 
@@ -119,36 +164,62 @@ async function loadPeople({ silent = false } = {}) {
 
         withPhoto.forEach((user) => {
             const photoUrl = resolvePhotoUrl(user.avatar_url || user.photo_url || "");
+            const bannerUrl = resolvePhotoUrl(user.banner_url || "") || photoUrl;
 
-            const card = document.createElement("button");
-            card.type = "button";
+            const card = document.createElement("div");
             card.className = "person-card";
             card.setAttribute("role", "listitem");
 
-            const avatar = document.createElement("img");
-            avatar.className = "person-avatar";
-            avatar.src = photoUrl;
-            avatar.alt = user.username || "Jugador";
-            avatar.loading = "lazy";
-            avatar.style.objectFit = "cover";
-            avatar.style.objectPosition = "center";
-            avatar.addEventListener("error", () => {
-                card.remove();
-                updateVisibleCount();
+            const banner = document.createElement("img");
+            banner.className = "person-card-banner";
+            banner.src = bannerUrl;
+            banner.alt = "";
+            banner.loading = "lazy";
+            banner.addEventListener("error", () => {
+                if (banner.src !== photoUrl && photoUrl) {
+                    banner.src = photoUrl;
+                }
             });
 
             const name = document.createElement("span");
             name.className = "person-name";
             name.textContent = user.username || `Jugador ${user.id}`;
 
-            card.appendChild(avatar);
+            const center = document.createElement("div");
+            center.className = "person-card-center";
+
+            const avatarCircle = document.createElement("img");
+            avatarCircle.className = "person-avatar-circle";
+            avatarCircle.src = photoUrl;
+            avatarCircle.alt = user.username || "Jugador";
+            avatarCircle.loading = "lazy";
+            avatarCircle.addEventListener("error", () => {
+                card.remove();
+                updateVisibleCount();
+            });
+
+            const admireBtn = document.createElement("button");
+            admireBtn.type = "button";
+            admireBtn.className = "person-admire-btn";
+            admireBtn.textContent = "Admirar";
+            admireBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                toggleAdmire(user.id, admireBtn);
+            });
+
+            center.appendChild(avatarCircle);
+            center.appendChild(admireBtn);
+
+            card.appendChild(banner);
             card.appendChild(name);
+            card.appendChild(center);
 
             card.addEventListener("click", () => {
-                openProfile(user, photoUrl);
+                openProfile(user, photoUrl, bannerUrl);
             });
 
             cardsGrid.appendChild(card);
+            syncAdmireStats(user.id, admireBtn);
         });
     } catch (_) {
         if (!silent && statusEl) statusEl.textContent = "Sin conexión";

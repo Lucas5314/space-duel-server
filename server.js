@@ -437,6 +437,38 @@ app.post("/api/player/:id/avatar", upload.single("avatar"), async (req, res) => 
     }
 });
 
+app.post("/api/player/:id/banner", upload.single("banner"), async (req, res) => {
+    const playerId = Number(req.params.id);
+    if (!Number.isInteger(playerId) || !req.file) {
+        return res.status(400).json({ success: false, error: "INVALID_BANNER_UPLOAD" });
+    }
+
+    try {
+        const bannerUrl = await uploadBufferToSupabase(req.file, `users/${playerId}/banners`, ".jpg");
+
+        const updated = await db.query(
+            `UPDATE public.players
+             SET banner_url = $1
+             WHERE id = $2
+             RETURNING *`,
+            [bannerUrl, playerId]
+        );
+
+        if (updated.rows.length === 0) {
+            return res.status(404).json({ success: false, error: "PLAYER_NOT_FOUND" });
+        }
+
+        return res.json({
+            success: true,
+            bannerUrl,
+            player: updated.rows[0]
+        });
+    } catch (error) {
+        console.error("ERROR GUARDANDO BANNER:", error);
+        return res.status(500).json({ success: false, error: "BANNER_SAVE_ERROR" });
+    }
+});
+
 app.post("/api/player/:id/profile", async (req, res) => {
     const playerId = Number(req.params.id);
     if (!Number.isInteger(playerId)) {
@@ -448,6 +480,14 @@ app.post("/api/player/:id/profile", async (req, res) => {
         return res.status(403).json({ success: false, error: "FORBIDDEN_PROFILE_EDIT" });
     }
 
+    const cleanUsername = typeof req.body?.username === "string"
+        ? req.body.username.trim().slice(0, 24)
+        : null;
+
+    if (cleanUsername !== null && cleanUsername.length < 3) {
+        return res.status(400).json({ success: false, error: "USERNAME_TOO_SHORT" });
+    }
+
     const cleanBio = typeof req.body?.bio === "string"
         ? req.body.bio.trim().slice(0, 220)
         : null;
@@ -456,14 +496,20 @@ app.post("/api/player/:id/profile", async (req, res) => {
         ? req.body.avatarUrl.trim()
         : null;
 
+    const cleanBanner = typeof req.body?.bannerUrl === "string"
+        ? req.body.bannerUrl.trim()
+        : null;
+
     try {
         const updated = await db.query(
             `UPDATE public.players
-             SET bio = COALESCE($1, bio),
-                 avatar_url = COALESCE($2, avatar_url)
-             WHERE id = $3
+             SET username   = COALESCE($1, username),
+                 bio        = COALESCE($2, bio),
+                 avatar_url = COALESCE($3, avatar_url),
+                 banner_url = COALESCE($4, banner_url)
+             WHERE id = $5
              RETURNING *`,
-            [cleanBio, cleanAvatar, playerId]
+            [cleanUsername, cleanBio, cleanAvatar, cleanBanner, playerId]
         );
 
         if (updated.rows.length === 0) {
@@ -475,6 +521,9 @@ app.post("/api/player/:id/profile", async (req, res) => {
             player: updated.rows[0]
         });
     } catch (error) {
+        if (error?.code === "23505") {
+            return res.status(409).json({ success: false, error: "USERNAME_TAKEN" });
+        }
         console.error("ERROR ACTUALIZANDO PERFIL:", error);
         return res.status(500).json({ success: false, error: "PROFILE_SAVE_ERROR" });
     }

@@ -14,8 +14,11 @@ const headerTitle = document.getElementById("headerTitle");
 const fansCountText = document.getElementById("fansCountText");
 const avatarWrapper = document.querySelector(".avatar-wrapper");
 const avatarEl = document.getElementById("profileAvatar");
+const bannerEl = document.getElementById("profileBanner");
 const changePhotoLabel = document.getElementById("changePhotoLabel");
 const avatarInput = document.getElementById("avatarInput");
+const bannerInput = document.getElementById("bannerInput");
+const changeBannerBtn = document.getElementById("changeBannerBtn");
 const addPostLabel = document.getElementById("addPostLabel");
 const postMediaInput = document.getElementById("postMediaInput");
 const addMediaFabBtn = document.getElementById("addMediaFabBtn");
@@ -93,12 +96,88 @@ function closeAvatarLightbox() {
 }
 window.closeAvatarLightbox = closeAvatarLightbox;
 
+function framePareceNegro(ctx, w, h) {
+    try {
+        const sample = ctx.getImageData(0, 0, Math.min(w, 64), Math.min(h, 64)).data;
+        let sum = 0;
+        let count = 0;
+        for (let i = 0; i < sample.length; i += 16) {
+            sum += (sample[i] + sample[i + 1] + sample[i + 2]) / 3;
+            count++;
+        }
+        return count > 0 ? (sum / count) < 10 : true;
+    } catch (_) {
+        return false;
+    }
+}
+
+function capturarFrameVideo(vid, fallbackTime = 0.5) {
+    return new Promise((resolve) => {
+        let done = false;
+        const finish = (val) => {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            resolve(val);
+        };
+
+        const timer = setTimeout(() => finish(null), 2500);
+
+        const snap = () => {
+            try {
+                const w = vid.videoWidth || 320;
+                const h = vid.videoHeight || 320;
+                if (!w || !h) return finish(null);
+
+                const canvas = document.createElement("canvas");
+                canvas.width = Math.min(w, 480);
+                canvas.height = Math.max(1, Math.round((canvas.width / w) * h));
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+
+                if (framePareceNegro(ctx, canvas.width, canvas.height) && fallbackTime < 2.5) {
+                    const nextT = Math.min(
+                        vid.duration && Number.isFinite(vid.duration) ? Math.max(0.1, vid.duration * 0.35) : fallbackTime + 1,
+                        fallbackTime + 1.2
+                    );
+                    if (Math.abs(nextT - vid.currentTime) > 0.15) {
+                        vid.addEventListener("seeked", () => {
+                            try {
+                                ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+                                finish(canvas.toDataURL("image/jpeg", 0.72));
+                            } catch (_) {
+                                finish(null);
+                            }
+                        }, { once: true });
+                        vid.currentTime = nextT;
+                        return;
+                    }
+                }
+
+                finish(canvas.toDataURL("image/jpeg", 0.72));
+            } catch (_) {
+                finish(null);
+            }
+        };
+
+        vid.addEventListener("seeked", snap, { once: true });
+        try {
+            const target = Number.isFinite(vid.duration) && vid.duration > 0
+                ? Math.min(fallbackTime, Math.max(0.1, vid.duration * 0.2))
+                : fallbackTime;
+            vid.currentTime = target;
+        } catch (_) {
+            snap();
+        }
+    });
+}
+
 function generarMiniaturaDesdeArchivo(file) {
     return new Promise((resolve) => {
         if (!file) return resolve(null);
         const url = URL.createObjectURL(file);
         const vid = document.createElement("video");
-        vid.preload = "metadata";
+        vid.preload = "auto";
         vid.muted = true;
         vid.playsInline = true;
         vid.src = url;
@@ -108,38 +187,15 @@ function generarMiniaturaDesdeArchivo(file) {
             if (settled) return;
             settled = true;
             clearTimeout(timer);
-            try {
-                URL.revokeObjectURL(url);
-            } catch (_) {}
+            try { URL.revokeObjectURL(url); } catch (_) {}
             resolve(val);
         };
 
-        const timer = setTimeout(() => done(null), 4000);
-
+        const timer = setTimeout(() => done(null), 5000);
         vid.onerror = () => done(null);
-
-        vid.onloadedmetadata = () => {
-            const destino = Number.isFinite(vid.duration) && vid.duration > 0
-                ? Math.min(0.5, vid.duration * 0.1)
-                : 0;
-            try {
-                vid.currentTime = destino;
-            } catch (_) {
-                done(null);
-            }
-        };
-
-        vid.onseeked = () => {
-            try {
-                const canvas = document.createElement("canvas");
-                canvas.width = vid.videoWidth || 320;
-                canvas.height = vid.videoHeight || 320;
-                const ctx = canvas.getContext("2d");
-                ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-                done(canvas.toDataURL("image/jpeg", 0.72));
-            } catch (_) {
-                done(null);
-            }
+        vid.onloadedmetadata = async () => {
+            const frame = await capturarFrameVideo(vid, 0.6);
+            done(frame);
         };
     });
 }
@@ -307,10 +363,20 @@ function formatFansLabel(profile) {
 function renderProfile(profile) {
     const username = profile?.username || `Jugador ${profile?.id || ""}`.trim();
     const avatar = resolveMediaUrl(profile?.avatar_url || profile?.avatar || profile?.photo_url);
+    const banner = profile?.banner_url ? resolveMediaUrl(profile.banner_url) : "";
     const bio = typeof profile?.bio === "string" ? profile.bio : "";
 
     applyPlatformNameFont();
 
+    if (bannerEl) {
+        if (banner) {
+            bannerEl.src = banner;
+            bannerEl.style.display = "block";
+        } else {
+            bannerEl.removeAttribute("src");
+            bannerEl.style.display = "none";
+        }
+    }
     if (avatarEl) {
         avatarEl.style.display = "block";
         avatarEl.src = avatar;
@@ -330,6 +396,11 @@ function renderProfile(profile) {
         if (editProfilePencilBtn) editProfilePencilBtn.classList.remove("hidden");
         if (changePhotoLabel) changePhotoLabel.classList.remove("hidden");
         if (avatarInput) avatarInput.disabled = false;
+        if (changeBannerBtn) {
+            changeBannerBtn.classList.remove("hidden");
+            changeBannerBtn.disabled = false;
+        }
+        if (bannerInput) bannerInput.disabled = false;
         if (addPostLabel) addPostLabel.classList.remove("hidden");
         if (postMediaInput) postMediaInput.disabled = false;
         if (addMediaFabBtn) addMediaFabBtn.classList.remove("hidden");
@@ -353,6 +424,11 @@ function renderProfile(profile) {
         if (editProfilePencilBtn) editProfilePencilBtn.classList.add("hidden");
         if (changePhotoLabel) changePhotoLabel.classList.add("hidden");
         if (avatarInput) avatarInput.disabled = true;
+        if (changeBannerBtn) {
+            changeBannerBtn.classList.add("hidden");
+            changeBannerBtn.disabled = true;
+        }
+        if (bannerInput) bannerInput.disabled = true;
         if (addPostLabel) addPostLabel.classList.add("hidden");
         if (postMediaInput) postMediaInput.disabled = true;
         if (addMediaFabBtn) addMediaFabBtn.classList.add("hidden");
@@ -404,15 +480,29 @@ function renderMediaGrid(items = []) {
             tile.style.background = "#0d0a10";
 
             if (item.media_type === "video") {
+                const cachedThumb = obtenerMiniaturaPost(item);
+                const hasCachedThumb = cachedThumb !== DEFAULT_VIDEO_POSTER;
+
+                const thumbVid = document.createElement("video");
+                thumbVid.src = `${url}#t=0.5`;
+                thumbVid.muted = true;
+                thumbVid.playsInline = true;
+                thumbVid.preload = "metadata";
+                thumbVid.setAttribute("webkit-playsinline", "true");
+                thumbVid.style.cssText = "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;background:#131018;";
+                if (hasCachedThumb) {
+                    thumbVid.poster = cachedThumb;
+                }
+                tile.appendChild(thumbVid);
+
                 const thumbImg = document.createElement("img");
-                thumbImg.src = obtenerMiniaturaPost(item);
+                thumbImg.src = cachedThumb;
                 thumbImg.alt = item.caption || "Video";
                 thumbImg.className = "media-thumb";
-                thumbImg.style.cssText = "position:absolute;inset:0;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:cover;display:block;pointer-events:none;";
-                thumbImg.onerror = function () {
-                    this.onerror = null;
-                    this.src = DEFAULT_VIDEO_POSTER;
-                };
+                thumbImg.style.cssText = [
+                    "position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:2;",
+                    hasCachedThumb ? "display:block;" : "display:none;"
+                ].join(" ");
                 tile.appendChild(thumbImg);
 
                 const badge = document.createElement("span");
@@ -432,33 +522,17 @@ function renderMediaGrid(items = []) {
                 ].join(";");
                 tile.appendChild(badge);
 
-                const probeVid = document.createElement("video");
-                probeVid.muted = true;
-                probeVid.playsInline = true;
-                probeVid.preload = "metadata";
-                probeVid.style.display = "none";
-                probeVid.src = url;
-
-                probeVid.addEventListener("loadeddata", () => {
-                    try {
-                        if (probeVid.videoWidth && probeVid.videoHeight && !item.thumbnail_url) {
-                            const canvas = document.createElement("canvas");
-                            canvas.width = probeVid.videoWidth;
-                            canvas.height = probeVid.videoHeight;
-                            const ctx = canvas.getContext("2d");
-                            ctx.drawImage(probeVid, 0, 0, canvas.width, canvas.height);
-                            const dataUrl = canvas.toDataURL("image/jpeg", 0.68);
-                            if (dataUrl && dataUrl.startsWith("data:image/")) {
-                                thumbImg.src = dataUrl;
-                                if (item.id) guardarMiniaturaPostLocal(item.id, dataUrl);
-                            }
+                if (!hasCachedThumb) {
+                    thumbVid.addEventListener("loadedmetadata", async () => {
+                        const frame = await capturarFrameVideo(thumbVid, 0.6);
+                        if (frame && frame.startsWith("data:image/")) {
+                            thumbImg.src = frame;
+                            thumbImg.style.display = "block";
+                            thumbVid.style.display = "none";
+                            if (item.id) guardarMiniaturaPostLocal(item.id, frame);
                         }
-                    } catch (_) {}
-                    try {
-                        probeVid.removeAttribute("src");
-                        probeVid.load();
-                    } catch (_) {}
-                });
+                    }, { once: true });
+                }
             } else {
                 const img = document.createElement("img");
                 img.src = url;
@@ -549,6 +623,7 @@ async function initProfile() {
         if (sendMessageBtn) sendMessageBtn.classList.add("hidden");
         if (editBioSection) editBioSection.classList.add("hidden");
         if (changePhotoLabel) changePhotoLabel.classList.add("hidden");
+        if (changeBannerBtn) changeBannerBtn.classList.add("hidden");
         if (addPostLabel) addPostLabel.classList.add("hidden");
         if (profileMenuWrap) profileMenuWrap.classList.add("hidden");
         return;
@@ -575,6 +650,7 @@ async function initProfile() {
                     id: String(found.id),
                     username: found.username || `Jugador ${found.id}`,
                     avatar_url: found.avatar_url || "",
+                    banner_url: found.banner_url || activeProfile?.banner_url || "",
                     bio: found.bio || ""
                 };
                 if (isMe && myPlayer) {
@@ -582,6 +658,7 @@ async function initProfile() {
                         ...myPlayer,
                         username: found.username || myPlayer.username,
                         avatar_url: found.avatar_url,
+                        banner_url: found.banner_url || myPlayer.banner_url,
                         bio: found.bio
                     };
                     localStorage.setItem("player", JSON.stringify(updatedLocal));
@@ -609,6 +686,42 @@ if (addMediaFabBtn) {
     addMediaFabBtn.addEventListener("click", () => {
         if (!isMe || !postMediaInput) return;
         postMediaInput.click();
+    });
+}
+
+if (changeBannerBtn && bannerInput) {
+    changeBannerBtn.addEventListener("click", () => {
+        if (!isMe) return;
+        bannerInput.click();
+    });
+
+    bannerInput.addEventListener("change", async () => {
+        if (!isMe || !myPlayerId) return;
+        const file = bannerInput.files && bannerInput.files[0];
+        if (!file) return;
+
+        if (saveStatus) saveStatus.textContent = "Subiendo banner...";
+        const formData = new FormData();
+        formData.append("banner", file);
+
+        try {
+            const res = await fetch(`${SERVER_URL}/api/player/${encodeURIComponent(myPlayerId)}/banner`, {
+                method: "POST",
+                body: formData
+            });
+            const data = await res.json();
+            bannerInput.value = "";
+            if (res.ok && data.success && data.player) {
+                localStorage.setItem("player", JSON.stringify(data.player));
+                renderProfile(data.player);
+                if (saveStatus) saveStatus.textContent = "Banner actualizado";
+            } else if (saveStatus) {
+                saveStatus.textContent = data.error || "No se pudo subir el banner";
+            }
+        } catch (_) {
+            bannerInput.value = "";
+            if (saveStatus) saveStatus.textContent = "Error de conexión";
+        }
     });
 }
 
@@ -663,7 +776,7 @@ if (postMediaInput) {
             const data = await res.json();
             postMediaInput.value = "";
             if (res.ok && data.success) {
-                const createdId = data.media?.id || data.id;
+                const createdId = data.item?.id || data.media?.id || data.id;
                 if (thumbDataUrl && createdId) {
                     guardarMiniaturaPostLocal(createdId, thumbDataUrl);
                 }
@@ -699,12 +812,16 @@ if (saveProfileBtn) {
                 })
             });
             const data = await res.json();
-            if (data.success && data.player) {
+            if (res.ok && data.success && data.player) {
                 localStorage.setItem("player", JSON.stringify(data.player));
                 renderProfile(data.player);
                 if (saveStatus) saveStatus.textContent = "Perfil guardado";
             } else if (saveStatus) {
-                saveStatus.textContent = "No se pudo guardar";
+                saveStatus.textContent = data.error === "USERNAME_TAKEN"
+                    ? "Ese nombre ya está en uso"
+                    : data.error === "USERNAME_TOO_SHORT"
+                        ? "El nombre debe tener al menos 3 caracteres"
+                        : "No se pudo guardar";
             }
         } catch (_) {
             if (saveStatus) saveStatus.textContent = "Error de conexión";

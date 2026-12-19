@@ -8,6 +8,69 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style/conocer.css">
+    <style>
+        /* Layout de tarjeta: banner grande, avatar circular al centro y botón Admirar debajo */
+        #cardsGrid .person-card {
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 240px;
+            background: #121318;
+        }
+        #cardsGrid .person-card-banner {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: 0;
+        }
+        #cardsGrid .person-card::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.35), rgba(0,0,0,0.72));
+            z-index: 1;
+            pointer-events: none;
+        }
+        #cardsGrid .person-card-center {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+        #cardsGrid .person-avatar-circle {
+            width: 78px;
+            height: 78px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid rgba(255,255,255,0.9);
+            background: #1d2029;
+        }
+        #cardsGrid .person-admire-btn {
+            padding: 6px 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(255,255,255,0.35);
+            background: rgba(0,0,0,0.65);
+            color: #fff;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+        #cardsGrid .person-admire-btn.is-admiring {
+            background: #ed1b52;
+            border-color: #ed1b52;
+        }
+        .nav-item {
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
 </head>
 <body>
     <div id="discoverApp">
@@ -35,6 +98,12 @@
         <main id="cardsGrid" role="list"></main>
 
         <footer id="bottomNav" role="navigation" aria-label="Navegación principal">
+            <a href="feed.html" class="nav-item" aria-label="Feed">
+                <span class="nav-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M4 5h16v2H4V5zm0 6h16v2H4v-2zm0 6h10v2H4v-2z"/></svg>
+                </span>
+                <span class="nav-label">Feed</span>
+            </a>
             <a href="reels.html" class="nav-item" aria-label="Reels">
                 <span class="nav-icon" aria-hidden="true">
                     <img src="assets/reels-icon.png" alt="" class="nav-png-icon" onerror="this.style.display='none'">
